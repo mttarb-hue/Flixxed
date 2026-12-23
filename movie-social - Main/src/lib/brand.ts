@@ -1,0 +1,1 @@
+export const FLIXXED_LOGO_SRC = "/brand/flixxed-logo.png";

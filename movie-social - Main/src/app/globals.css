@@ -1,0 +1,421 @@
+@import "tailwindcss";
+
+:root {
+  /* Cinematic Dark Theme */
+  --bg-primary: #0a0c12;
+  --bg-secondary: #0f1219;
+  --bg-card: #141824;
+  --bg-elevated: #1a1f2e;
+  
+  --blue-dark: #0d1520;
+  --blue-mid: #1a2740;
+  --blue-accent: #2a3f5f;
+  
+  --gold: #c9a227;
+  --gold-light: #e0c05a;
+  --gold-dim: #8a7019;
+  --gold-glow: rgba(201, 162, 39, 0.15);
+  
+  --text-primary: #f0ece4;
+  --text-secondary: #a8a29a;
+  --text-muted: #6b6560;
+  
+  --border: #1e2535;
+  --border-gold: rgba(201, 162, 39, 0.3);
+}
+
+@theme inline {
+  --color-background: var(--bg-primary);
+  --color-foreground: var(--text-primary);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  min-height: 100vh;
+  line-height: 1.6;
+}
+
+/* Film Strip Decoration */
+.film-strip {
+  background-image: 
+    linear-gradient(90deg, 
+      transparent 0%, 
+      transparent 8%, 
+      var(--gold-dim) 8%, 
+      var(--gold-dim) 12%, 
+      transparent 12%, 
+      transparent 20%,
+      var(--gold-dim) 20%,
+      var(--gold-dim) 24%,
+      transparent 24%,
+      transparent 32%,
+      var(--gold-dim) 32%,
+      var(--gold-dim) 36%,
+      transparent 36%,
+      transparent 44%,
+      var(--gold-dim) 44%,
+      var(--gold-dim) 48%,
+      transparent 48%,
+      transparent 56%,
+      var(--gold-dim) 56%,
+      var(--gold-dim) 60%,
+      transparent 60%,
+      transparent 68%,
+      var(--gold-dim) 68%,
+      var(--gold-dim) 72%,
+      transparent 72%,
+      transparent 80%,
+      var(--gold-dim) 80%,
+      var(--gold-dim) 84%,
+      transparent 84%,
+      transparent 92%,
+      var(--gold-dim) 92%,
+      var(--gold-dim) 96%,
+      transparent 96%
+    );
+  background-size: 120px 100%;
+  opacity: 0.45;
+}
+
+.film-strip-top {
+  height: 14px;
+  border-bottom: 1px solid var(--border-gold);
+}
+
+.film-strip-bottom {
+  height: 14px;
+  border-top: 1px solid var(--border-gold);
+}
+
+/* Gold accent text */
+.text-gold {
+  color: var(--gold);
+}
+
+.chat-reaction-trigger:hover,
+.chat-reaction-trigger:focus-visible {
+  color: var(--gold);
+}
+
+.chat-reaction-trigger:active {
+  color: var(--gold-light);
+}
+
+/* Brand atmosphere (logo + cinematic gold wash) */
+.brand-glow-wash {
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 0%, rgba(201, 162, 39, 0.12), transparent 55%),
+    radial-gradient(ellipse 50% 35% at 0% 20%, rgba(42, 63, 95, 0.35), transparent 50%),
+    radial-gradient(ellipse 45% 30% at 100% 15%, rgba(42, 63, 95, 0.28), transparent 45%);
+}
+
+.brand-sparkles {
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(224, 192, 90, 0.35) 0, transparent 2px),
+    radial-gradient(circle at 88% 22%, rgba(224, 192, 90, 0.25) 0, transparent 2px),
+    radial-gradient(circle at 72% 8%, rgba(224, 192, 90, 0.2) 0, transparent 1.5px),
+    radial-gradient(circle at 28% 12%, rgba(224, 192, 90, 0.2) 0, transparent 1.5px);
+}
+
+@keyframes brand-logo-pulse {
+  0%,
+  100% {
+    opacity: 0.88;
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  50% {
+    opacity: 1;
+    filter: drop-shadow(0 0 14px var(--gold-glow));
+  }
+}
+
+.brand-logo-pulse {
+  animation: brand-logo-pulse 2.2s ease-in-out infinite;
+}
+
+.brand-divider-star {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--gold-dim);
+  font-size: 0.65rem;
+}
+
+.brand-divider-star::before,
+.brand-divider-star::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--border-gold), transparent);
+}
+
+.text-gold-light {
+  color: var(--gold-light);
+}
+
+/* Card styles */
+.cinema-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.cinema-card:hover {
+  border-color: var(--border-gold);
+  box-shadow: 0 0 20px var(--gold-glow);
+}
+
+/* Buttons */
+.btn-gold {
+  background: linear-gradient(135deg, var(--gold-dim), var(--gold));
+  color: #0a0c12;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  padding: 0.6rem 1.25rem;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.btn-gold:hover {
+  background: linear-gradient(135deg, var(--gold), var(--gold-light));
+  box-shadow: 0 0 16px var(--gold-glow);
+}
+
+.btn-outline-gold {
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid var(--border-gold);
+  border-radius: 6px;
+  padding: 0.6rem 1.25rem;
+  transition: all 0.2s;
+  cursor: pointer;
+}
+
+.btn-outline-gold:hover {
+  background: var(--gold-glow);
+  border-color: var(--gold);
+}
+
+/* Input styles */
+.cinema-input {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  border-radius: 6px;
+  padding: 0.65rem 1rem;
+  width: 100%;
+  transition: border-color 0.2s;
+}
+
+.cinema-input:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px var(--gold-glow);
+}
+
+.cinema-input::placeholder {
+  color: var(--text-muted);
+}
+
+.search-input-icon {
+  padding-left: 3.25rem !important;
+}
+
+a {
+  transition: transform 0.15s ease, color 0.15s ease, text-decoration-color 0.15s ease;
+  text-underline-offset: 3px;
+}
+
+a:not(.brand-link):hover {
+  text-decoration: underline;
+}
+
+@media (hover: hover) {
+  a:not(.brand-link):hover {
+    transform: scale(1.05);
+  }
+
+  a:not(.brand-link):hover svg {
+    transform: scale(1.12);
+    color: var(--gold);
+  }
+}
+
+a.brand-link:hover {
+  text-decoration: none;
+}
+
+@media (hover: hover) {
+  a.brand-link:hover {
+    transform: none;
+  }
+
+  a.brand-link:hover svg {
+    transform: none;
+    color: inherit;
+  }
+
+  a.brand-link:hover img {
+    transform: scale(1.02);
+    filter: drop-shadow(0 0 10px rgba(201, 162, 39, 0.35));
+  }
+}
+
+a.brand-link img {
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.hover-sign-out {
+  display: inline-block;
+  transition: transform 0.15s ease;
+  transform-origin: center;
+}
+
+.hover-sign-out:hover {
+  text-decoration: underline;
+  transform: scale(1.06);
+}
+
+a.no-link-hover:hover {
+  text-decoration: underline;
+}
+
+@media (hover: hover) {
+  a.no-link-hover:hover {
+    transform: none;
+  }
+
+  a.no-link-hover:hover svg {
+    transform: none;
+    color: inherit;
+  }
+}
+
+a svg {
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+/* Star rating */
+.star {
+  color: var(--gold);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.star:hover {
+  transform: scale(1.15);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-secondary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--blue-accent);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--gold-dim);
+}
+
+/* Subtle gradient background */
+.bg-cinematic {
+  background: 
+    radial-gradient(ellipse at top, rgba(26, 39, 64, 0.4) 0%, transparent 50%),
+    radial-gradient(ellipse at bottom right, rgba(201, 162, 39, 0.05) 0%, transparent 40%),
+    var(--bg-primary);
+}
+
+/* Poster hover */
+.poster-hover {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.poster-hover:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 20px var(--gold-glow);
+}
+
+/* Title page — save / favourite under poster */
+.title-action-favourite {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.title-action-favourite:hover {
+  transform: scale(1.1);
+  box-shadow:
+    0 0 16px rgba(239, 68, 68, 0.65),
+    0 0 32px rgba(220, 38, 38, 0.35);
+}
+
+.title-action-save {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.title-action-save:hover {
+  transform: scale(1.06);
+  box-shadow:
+    0 0 18px rgba(250, 204, 21, 0.55),
+    0 0 36px rgba(212, 175, 55, 0.35);
+}
+
+.hover-action-text {
+  display: inline-block;
+  transition: transform 0.15s ease;
+  transform-origin: left center;
+}
+
+.hover-action-text:hover {
+  text-decoration: underline;
+  transform: scale(1.06);
+}
+
+.hover-action-icon {
+  transition: transform 0.15s ease;
+  transform-origin: center;
+}
+
+.hover-action-icon:hover {
+  transform: scale(1.12);
+}
+
+.notif-trigger {
+  border-radius: 0.5rem;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.notif-trigger:hover {
+  color: var(--gold) !important;
+  background-color: var(--gold-glow);
+}

@@ -1,0 +1,1220 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import Avatar from "@/components/Avatar";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import ReportModal from "@/components/ReportModal";
+import EditCommunityModal from "@/components/EditCommunityModal";
+import { displayName, profileHref, reportUsername } from "@/lib/profile";
+import { canEditChatMessage } from "@/lib/chatEdit";
+import { deleteCommunityChatMessage, editCommunityChatMessage } from "@/lib/messageMutations";
+import { notifyUsers } from "@/lib/notifications";
+import ChatReactions from "@/components/ChatReactions";
+import BrandLoading from "@/components/BrandLoading";
+import { FLIXXED_LOGO_SRC } from "@/lib/brand";
+import {
+  buildReactionMap,
+  emptyReactionSummary,
+  toggleReactionSummary,
+  type ChatReactionEmoji,
+  type ChatReactionSummary,
+} from "@/lib/chatReactions";
+import {
+  fetchCommunityPostReactions,
+  toggleCommunityPostReaction,
+} from "@/lib/chatReactionMutations";
+
+function PhotoIcon() {
+  return (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+    </svg>
+  );
+}
+
+function ClipIcon() {
+  return (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
+    </svg>
+  );
+}
+
+function ProfileChip({
+  profile,
+  userId,
+  size,
+}: {
+  profile: any;
+  userId?: string;
+  size: number;
+}) {
+  const href = profileHref({ id: profile?.id || userId || "", username: profile?.username });
+  return (
+    <Link href={href} className="flex items-center gap-2 min-w-0 hover:text-gold">
+      <Avatar
+        url={profile?.avatar_url}
+        name={displayName(profile)}
+        size={size}
+        presenceUserId={profile?.id || userId}
+      />
+      <span className="truncate">{profile?.display_name || profile?.username || "User"}</span>
+    </Link>
+  );
+}
+
+function formatStamp(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleString([], {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatJoined(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" });
+}
+
+function accessError(message: string) {
+  if (
+    message.includes("permission denied") ||
+    message.includes("community_members") ||
+    message.includes("community_posts") ||
+    message.includes("community_admin_requests") ||
+    message.includes("leave_community") ||
+    message.includes("parent_id") ||
+    message.includes("attachment_")
+  ) {
+    return "Community features need supabase-updates-10.sql and supabase-updates-11.sql run in Supabase.";
+  }
+  return message;
+}
+
+export default function CommunityClient() {
+  const params = useParams();
+  const router = useRouter();
+  const supabase = createClient();
+  const communityId = params.id as string;
+  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatFileRef = useRef<HTMLInputElement>(null);
+  const postFileRef = useRef<HTMLInputElement>(null);
+  const postPhotoRef = useRef<HTMLInputElement>(null);
+
+  const [community, setCommunity] = useState<any>(null);
+  const [members, setMembers] = useState<any[]>([]);
+  const [posts, setPosts] = useState<any[]>([]);
+  const [adminRequests, setAdminRequests] = useState<Record<string, string>>({});
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [isMember, setIsMember] = useState(false);
+  const [isPending, setIsPending] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminRequested, setAdminRequested] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<"chat" | "posts" | "members">("chat");
+  const [newMessage, setNewMessage] = useState("");
+  const [newPost, setNewPost] = useState("");
+  const [chatFile, setChatFile] = useState<File | null>(null);
+  const [postFile, setPostFile] = useState<File | null>(null);
+  const [chatPreview, setChatPreview] = useState<string | null>(null);
+  const [postPreview, setPostPreview] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<any>(null);
+  const [actionError, setActionError] = useState("");
+  const [sending, setSending] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [confirmAdminRequest, setConfirmAdminRequest] = useState(false);
+  const [adminDecision, setAdminDecision] = useState<{ userId: string; approve: boolean } | null>(null);
+  const [confirmDeletePost, setConfirmDeletePost] = useState<string | null>(null);
+  const [confirmDeleteChat, setConfirmDeleteChat] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<any>(null);
+  const [showEditCommunity, setShowEditCommunity] = useState(false);
+  const [editingChatId, setEditingChatId] = useState<string | null>(null);
+  const [editChatDraft, setEditChatDraft] = useState("");
+  const [postReactions, setPostReactions] = useState<Record<string, ChatReactionSummary>>({});
+
+  useEffect(() => {
+    loadCommunity();
+  }, [communityId]);
+
+  useEffect(() => {
+    if (!communityId) return;
+    const timer = window.setInterval(() => {
+      void loadPosts();
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [communityId]);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [posts, tab]);
+
+  useEffect(() => {
+    if (!chatFile || !chatFile.type.startsWith("image/")) {
+      setChatPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(chatFile);
+    setChatPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [chatFile]);
+
+  useEffect(() => {
+    if (!postFile || !postFile.type.startsWith("image/")) {
+      setPostPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(postFile);
+    setPostPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [postFile]);
+
+  function takeChatImage(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setActionError("Live chat can only attach photos.");
+      return;
+    }
+    setActionError("");
+    setChatFile(file);
+  }
+
+  function handleChatPaste(event: ClipboardEvent<HTMLInputElement>) {
+    const items = event.clipboardData?.items;
+    if (!items) return;
+    for (const item of items) {
+      if (item.type.startsWith("image/")) {
+        const file = item.getAsFile();
+        if (file) {
+          event.preventDefault();
+          takeChatImage(file);
+        }
+        return;
+      }
+    }
+  }
+
+  async function loadPosts() {
+    const { data: postData, error } = await supabase
+      .from("community_posts")
+      .select("*, profiles:user_id(id, username, display_name, avatar_url)")
+      .eq("community_id", communityId)
+      .order("created_at", { ascending: true });
+    if (error) {
+      setActionError(accessError(error.message));
+      return;
+    }
+    const nextPosts = postData || [];
+    setPosts(nextPosts);
+    const postIds = nextPosts.map((p) => p.id);
+    if (postIds.length === 0) return;
+    const { rows, missing } = await fetchCommunityPostReactions(supabase, postIds);
+    if (!missing) {
+      const { data: { user } } = await supabase.auth.getUser();
+      setPostReactions(buildReactionMap(rows, postIds, "community_post_id", user?.id));
+    }
+  }
+
+  async function reactToCommunityPost(postId: string, emoji: ChatReactionEmoji) {
+    if (!currentUser) return;
+    const prior = postReactions[postId] || emptyReactionSummary();
+    setPostReactions((current) => ({
+      ...current,
+      [postId]: toggleReactionSummary(current[postId] || emptyReactionSummary(), emoji),
+    }));
+    const mutationError = await toggleCommunityPostReaction(supabase, currentUser.id, postId, emoji);
+    if (mutationError === "missing") {
+      setPostReactions((current) => ({ ...current, [postId]: prior }));
+      setActionError("Reactions need supabase-updates-22.sql and supabase-updates-23.sql run in Supabase.");
+      return;
+    }
+    if (mutationError) {
+      setPostReactions((current) => ({ ...current, [postId]: prior }));
+      setActionError(mutationError);
+      return;
+    }
+    await loadPosts();
+  }
+
+  async function loadCommunity() {
+    setLoading(true);
+    setActionError("");
+    const { data: { user } } = await supabase.auth.getUser();
+    setCurrentUser(user);
+
+    const { data: comm } = await supabase
+      .from("communities")
+      .select("*")
+      .eq("id", communityId)
+      .single();
+
+    if (!comm) {
+      setLoading(false);
+      return;
+    }
+    setCommunity(comm);
+
+    const { data: mems, error: membersError } = await supabase
+      .from("community_members")
+      .select("*, profiles:user_id(id, username, display_name, avatar_url)")
+      .eq("community_id", communityId);
+
+    if (membersError) setActionError(accessError(membersError.message));
+
+    const allMembers = mems || [];
+    const activeMembers = allMembers.filter((m: any) => m.status === "active");
+    if (comm.created_by && !activeMembers.some((m: any) => m.user_id === comm.created_by)) {
+      const { data: creator } = await supabase
+        .from("profiles")
+        .select("id, username, display_name, avatar_url")
+        .eq("id", comm.created_by)
+        .maybeSingle();
+      activeMembers.unshift({
+        user_id: comm.created_by,
+        role: "owner",
+        status: "active",
+        joined_at: comm.created_at,
+        profiles: creator,
+      });
+    }
+    setMembers(activeMembers);
+
+    if (user) {
+      const myMembership = allMembers.find((m: any) => m.user_id === user.id);
+      const creator = user.id === comm.created_by;
+      setIsMember(creator || myMembership?.status === "active");
+      setIsPending(myMembership?.status === "pending");
+      setIsAdmin(creator || myMembership?.role === "owner" || myMembership?.role === "mod");
+
+      const { data: request } = await supabase
+        .from("community_admin_requests")
+        .select("status")
+        .eq("community_id", communityId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      setAdminRequested(request?.status === "pending");
+    }
+
+    const { data: requests } = await supabase
+      .from("community_admin_requests")
+      .select("user_id, status")
+      .eq("community_id", communityId);
+    const requestMap: Record<string, string> = {};
+    (requests || []).forEach((row: any) => {
+      requestMap[row.user_id] = row.status;
+    });
+    setAdminRequests(requestMap);
+
+    await loadPosts();
+    setLoading(false);
+  }
+
+  async function uploadAttachment(file: File, imagesOnly: boolean) {
+    if (!currentUser) throw new Error("You must be signed in.");
+    if (imagesOnly && !file.type.startsWith("image/")) {
+      throw new Error("Live chat can only attach photos.");
+    }
+    const ext = file.name.split(".").pop() || "bin";
+    const path = `${currentUser.id}/community-${communityId}-${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from("Avatars").upload(path, file, { upsert: true });
+    if (error) throw new Error(error.message);
+    const { data } = supabase.storage.from("Avatars").getPublicUrl(path);
+    return {
+      attachment_url: data.publicUrl,
+      attachment_name: file.name,
+      attachment_kind: file.type.startsWith("image/") ? "image" : "file",
+    };
+  }
+
+  async function joinCommunity() {
+    if (!currentUser || !community) return;
+    if (!community.is_public) {
+      setActionError("Private communities can only be joined with a 6-digit invite code.");
+      return;
+    }
+    setActionError("");
+    const { error } = await supabase.from("community_members").insert({
+      community_id: communityId,
+      user_id: currentUser.id,
+      role: "member",
+      status: "active",
+    });
+    if (error) {
+      setActionError(accessError(error.message));
+      return;
+    }
+    if (!community.is_public) setIsPending(true);
+    await loadCommunity();
+  }
+
+  async function leaveCommunity() {
+    if (!currentUser) return;
+    setActionError("");
+    const { error } = await supabase.rpc("leave_community", { p_community_id: communityId });
+    if (error) {
+      const fallback = await supabase
+        .from("community_members")
+        .delete()
+        .eq("community_id", communityId)
+        .eq("user_id", currentUser.id);
+      if (fallback.error) {
+        setActionError(accessError(error.message));
+        setConfirmLeave(false);
+        return;
+      }
+    }
+    setConfirmLeave(false);
+    router.push("/communities");
+  }
+
+  async function sendChat() {
+    if ((!newMessage.trim() && !chatFile) || !currentUser || !isMember || sending) return;
+    setSending(true);
+    setActionError("");
+    try {
+      const attachment = chatFile ? await uploadAttachment(chatFile, true) : {};
+      const payload: any = {
+        community_id: communityId,
+        user_id: currentUser.id,
+        title: "chat",
+        body: newMessage.trim() || (chatFile ? "Photo" : ""),
+        parent_id: replyTo?.id || null,
+        ...attachment,
+      };
+      let { error } = await supabase.from("community_posts").insert(payload);
+      if (error && (error.message.includes("parent_id") || error.message.includes("attachment_"))) {
+        const fallback = await supabase.from("community_posts").insert({
+          community_id: communityId,
+          user_id: currentUser.id,
+          title: "chat",
+          body: payload.body,
+        });
+        error = fallback.error;
+        if (!error && (chatFile || replyTo)) {
+          setActionError("Chat photos and replies need supabase-updates-11.sql run in Supabase.");
+        }
+      }
+      if (error) {
+        setActionError(accessError(error.message));
+        setSending(false);
+        return;
+      }
+
+      if (replyTo?.user_id && replyTo.user_id !== currentUser.id) {
+        await notifyUsers(supabase, [
+          {
+            user_id: replyTo.user_id,
+            actor_id: currentUser.id,
+            type: "community_chat_reply",
+            community_id: communityId,
+            body: `Someone replied to your message in ${community?.name || "a community"}`,
+            link: `/communities/${communityId}`,
+          },
+        ]);
+      }
+
+      setNewMessage("");
+      setChatFile(null);
+      setReplyTo(null);
+      await loadPosts();
+    } catch (err: any) {
+      setActionError(err.message || "Could not send that message.");
+    }
+    setSending(false);
+  }
+
+  async function createPost() {
+    if ((!newPost.trim() && !postFile) || !currentUser || !isAdmin || sending) return;
+    setSending(true);
+    setActionError("");
+    try {
+      const attachment = postFile ? await uploadAttachment(postFile, false) : {};
+      const payload: any = {
+        community_id: communityId,
+        user_id: currentUser.id,
+        title: "post",
+        body: newPost.trim() || (postFile ? " " : ""),
+        ...attachment,
+      };
+      let { error } = await supabase.from("community_posts").insert(payload);
+      if (error && error.message.includes("attachment_")) {
+        const fallback = await supabase.from("community_posts").insert({
+          community_id: communityId,
+          user_id: currentUser.id,
+          title: "post",
+          body: payload.body,
+        });
+        error = fallback.error;
+        if (!error && postFile) {
+          setActionError("Post attachments need supabase-updates-11.sql run in Supabase.");
+        }
+      }
+      if (error) {
+        setActionError(accessError(error.message));
+        setSending(false);
+        return;
+      }
+      setNewPost("");
+      setPostFile(null);
+      await loadPosts();
+    } catch (err: any) {
+      setActionError(err.message || "Could not create that post.");
+    }
+    setSending(false);
+  }
+
+  async function deletePost(postId: string) {
+    if (!currentUser || !isAdmin) return;
+    const { error } = await supabase
+      .from("community_posts")
+      .delete()
+      .eq("id", postId)
+      .eq("user_id", currentUser.id);
+    setConfirmDeletePost(null);
+    if (error) {
+      setActionError(accessError(error.message));
+      return;
+    }
+    await loadPosts();
+  }
+
+  async function makeAdmin(userId: string) {
+    if (!isAdmin) return;
+    await supabase
+      .from("community_members")
+      .update({ role: "mod" })
+      .eq("community_id", communityId)
+      .eq("user_id", userId);
+    await supabase
+      .from("community_admin_requests")
+      .update({ status: "approved" })
+      .eq("community_id", communityId)
+      .eq("user_id", userId);
+    setAdminDecision(null);
+    loadCommunity();
+  }
+
+  async function denyAdmin(userId: string) {
+    if (!isAdmin) return;
+    await supabase
+      .from("community_admin_requests")
+      .update({ status: "denied" })
+      .eq("community_id", communityId)
+      .eq("user_id", userId);
+    setAdminDecision(null);
+    loadCommunity();
+  }
+
+  async function requestAdmin() {
+    if (!currentUser || !isMember || isAdmin) return;
+    const { error } = await supabase.from("community_admin_requests").upsert({
+      community_id: communityId,
+      user_id: currentUser.id,
+      status: "pending",
+    }, { onConflict: "community_id,user_id" });
+    setConfirmAdminRequest(false);
+    if (error) {
+      setActionError(accessError(error.message));
+      return;
+    }
+
+    const adminIds = new Set(
+      members.filter((m) => m.role === "owner" || m.role === "mod").map((m) => m.user_id)
+    );
+    if (community.created_by) adminIds.add(community.created_by);
+    adminIds.delete(currentUser.id);
+    if (adminIds.size > 0) {
+      await supabase.from("notifications").insert(
+        [...adminIds].map((adminId) => ({
+          user_id: adminId,
+          actor_id: currentUser.id,
+          community_id: communityId,
+          type: "admin_request",
+          body: `${currentUser.user_metadata?.full_name || "A member"} requested to be an admin of ${community.name}`,
+          link: `/communities/${communityId}`,
+        }))
+      );
+    }
+    setAdminRequested(true);
+    setAdminRequests((current) => ({ ...current, [currentUser.id]: "pending" }));
+  }
+
+  async function submitReport(reason: string, description: string) {
+    if (!reportTarget) return "Nothing to report.";
+    const res = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        reason,
+        description,
+        reportedUsername: reportUsername(reportTarget.profiles),
+        reportedUserId: reportTarget.user_id,
+        communityId,
+        postId: reportTarget.id,
+        kind: reportTarget.title === "chat" ? "chat" : "post",
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) return data.error || "Could not send that report.";
+    return null;
+  }
+
+  function roleLabel(role: string) {
+    if (role === "owner" || role === "mod") return "Admin";
+    return "Member";
+  }
+
+  async function saveChatEdit(postId: string) {
+    if (!editChatDraft.trim() || !currentUser) return;
+    const mutationError = await editCommunityChatMessage(
+      supabase,
+      postId,
+      editChatDraft,
+      currentUser.id
+    );
+    if (mutationError) {
+      setActionError(
+        mutationError.includes("edited_at")
+          ? "Editing needs supabase-updates-15.sql run in Supabase."
+          : mutationError.includes("delete_community") || mutationError.includes("edit_community")
+            ? "Editing needs supabase-updates-16.sql run in Supabase."
+            : mutationError
+      );
+      return;
+    }
+    setEditingChatId(null);
+    setEditChatDraft("");
+    await loadPosts();
+  }
+
+  async function deleteChatMessage(postId: string) {
+    if (!currentUser) return;
+    const mutationError = await deleteCommunityChatMessage(supabase, postId, currentUser.id);
+    setConfirmDeleteChat(null);
+    if (mutationError) {
+      setActionError(
+        mutationError.includes("delete_community_chat_message")
+          ? "Deleting needs supabase-updates-16.sql run in Supabase."
+          : mutationError
+      );
+      return;
+    }
+    if (editingChatId === postId) {
+      setEditingChatId(null);
+      setEditChatDraft("");
+    }
+    await loadPosts();
+  }
+
+  async function removeMember(userId: string) {
+    if (!isAdmin) return;
+    await supabase
+      .from("community_members")
+      .delete()
+      .eq("community_id", communityId)
+      .eq("user_id", userId);
+    loadCommunity();
+  }
+
+  const chatPosts = useMemo(
+    () => posts.filter((p) => p.title === "chat"),
+    [posts]
+  );
+  const regularPosts = useMemo(
+    () => posts.filter((p) => p.title !== "chat").slice().reverse(),
+    [posts]
+  );
+  const chatById = useMemo(() => {
+    const map: Record<string, any> = {};
+    chatPosts.forEach((msg) => {
+      map[msg.id] = msg;
+    });
+    return map;
+  }, [chatPosts]);
+
+  if (loading) {
+    return <BrandLoading label="Loading community..." />;
+  }
+
+  if (!community) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-20 text-center">
+        <h1 className="text-2xl font-bold mb-2">Community not found</h1>
+        <Link href="/communities" className="text-gold hover:underline">Back to communities</Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 lg:py-10 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="cinema-card p-4 sm:p-6 mb-4 sm:mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+          <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
+          <div
+            className="w-16 h-16 rounded-xl bg-[var(--blue-mid)] border border-[var(--border-gold)] flex items-center justify-center text-2xl text-gold flex-shrink-0 overflow-hidden"
+            style={community.avatar_url ? undefined : { background: "linear-gradient(135deg, #1a2740 0%, #2a3f5f 100%)" }}
+          >
+            {community.avatar_url ? (
+              <img src={community.avatar_url} alt="" className="w-full h-full object-cover" />
+            ) : (
+              community.name?.[0]?.toUpperCase() || "C"
+            )}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1">
+              <h1 className="text-xl sm:text-2xl font-bold break-words">{community.name}</h1>
+              <span className={`text-xs px-2 py-0.5 rounded ${community.is_public ? "bg-[var(--blue-mid)]" : "bg-[var(--gold-glow)] text-gold"}`}>
+                {community.is_public ? "Public" : "Private"}
+              </span>
+            </div>
+            {community.title_name && (
+              <p className="text-sm text-gold mb-1">
+                About {community.title_name}
+                {community.tmdb_id && community.media_type && (
+                  <>
+                    {" · "}
+                    <Link href={`/title/${community.media_type}/${community.tmdb_id}`} className="underline">
+                      View title
+                    </Link>
+                  </>
+                )}
+              </p>
+            )}
+            <p className="text-[var(--text-secondary)] text-sm mb-3">{community.description}</p>
+            {isMember && community.invite_code && (
+              <p className="text-xs text-[var(--text-muted)] mb-2">
+                Invite code · <span className="text-gold font-mono tracking-widest">{community.invite_code}</span>
+              </p>
+            )}
+            <div className="flex items-center gap-4 text-sm flex-wrap">
+              <button onClick={() => setTab("members")} className="text-[var(--text-muted)] hover:text-gold">
+                {members.length} members
+              </button>
+              {!isMember && !isPending && currentUser && community.is_public && (
+                <button onClick={() => void joinCommunity()} className="btn-gold text-sm">
+                  Join
+                </button>
+              )}
+              {!isMember && !isPending && currentUser && !community.is_public && (
+                <span className="text-xs text-[var(--text-muted)]">
+                  Use an invite code on the Communities page to join this private group.
+                </span>
+              )}
+              {isPending && <span className="text-xs text-[var(--text-muted)]">Join request pending</span>}
+              {isMember && <span className="text-xs text-gold">You are a member{isAdmin ? " · Admin" : ""}</span>}
+              {isMember && (
+                <button type="button" onClick={() => setConfirmLeave(true)} className="hover-action-text text-xs text-red-400">
+                  Leave
+                </button>
+              )}
+            </div>
+            {actionError && <p className="text-red-400 text-sm mt-3">{actionError}</p>}
+          </div>
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowEditCommunity(true)}
+              className="btn-outline-gold text-sm shrink-0 w-full sm:w-auto"
+            >
+              Edit community
+            </button>
+          )}
+        </div>
+      </div>
+
+      <div className="flex gap-1 sm:gap-2 mb-4 sm:mb-6 border-b border-[var(--border)] overflow-x-auto">
+        {(["chat", "posts", "members"] as const).map((t) => (
+          <button
+            key={t}
+            onClick={() => setTab(t)}
+            className={`px-3 sm:px-4 py-2.5 text-sm capitalize border-b-2 -mb-px transition-colors whitespace-nowrap touch-manipulation shrink-0 ${
+              tab === t ? "border-[var(--gold)] text-gold" : "border-transparent text-[var(--text-secondary)]"
+            }`}
+          >
+            {t === "chat" ? "Live Chat" : t === "posts" ? "Posts" : "Members"}
+          </button>
+        ))}
+      </div>
+
+      {tab === "chat" && (
+        <div>
+          <div className="cinema-card p-3 sm:p-4 mb-3 sm:mb-4 min-h-[min(420px,50dvh)] max-h-[min(720px,calc(100dvh-16rem))] sm:min-h-[480px] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overscroll-contain space-y-3">
+            {chatPosts.length === 0 ? (
+              <div className="relative text-center py-10 px-4">
+                <img
+                  src={FLIXXED_LOGO_SRC}
+                  alt=""
+                  className="mx-auto mb-4 h-10 w-auto opacity-25"
+                  aria-hidden
+                />
+                <p className="text-[var(--text-muted)] text-sm">No messages yet. Start the conversation!</p>
+              </div>
+            ) : (
+              chatPosts.map((msg) => {
+                const parent = msg.parent_id ? chatById[msg.parent_id] : null;
+                return (
+                  <div key={msg.id} className={`flex gap-2 sm:gap-3 ${msg.parent_id ? "ml-4 sm:ml-8" : ""}`}>
+                    <Link href={profileHref({ id: msg.profiles?.id || msg.user_id, username: msg.profiles?.username })}>
+                      <Avatar url={msg.profiles?.avatar_url} name={displayName(msg.profiles)} size={32} />
+                    </Link>
+                    <div className="min-w-0 flex-1 flex flex-col items-start">
+                      {(() => {
+                        const canReact =
+                          msg.user_id !== currentUser?.id && currentUser && editingChatId !== msg.id;
+                        const body = (
+                          <>
+                            <div className="flex flex-wrap items-center gap-x-1 gap-y-0.5 w-full">
+                              <p className="text-xs text-[var(--text-muted)]">
+                                <Link
+                                  href={profileHref({
+                                    id: msg.profiles?.id || msg.user_id,
+                                    username: msg.profiles?.username,
+                                  })}
+                                  className="hover:text-gold"
+                                >
+                                  {msg.profiles?.display_name || msg.profiles?.username || "User"}
+                                </Link>
+                                {msg.created_at ? ` · ${formatStamp(msg.created_at)}` : ""}
+                              </p>
+                              {canReact && (
+                                <ChatReactions
+                                  placement="inline"
+                                  summary={postReactions[msg.id] || emptyReactionSummary()}
+                                  onPick={(emoji) => void reactToCommunityPost(msg.id, emoji)}
+                                  disabled={!isMember}
+                                />
+                              )}
+                            </div>
+                            {parent && (
+                              <p className="text-xs text-[var(--text-muted)] mb-1">
+                                Replying to {parent.profiles?.display_name || parent.profiles?.username || "User"}:{" "}
+                                {parent.body}
+                              </p>
+                            )}
+                            {editingChatId === msg.id ? (
+                              <div className="space-y-2 mt-1">
+                                <input
+                                  className="cinema-input text-sm"
+                                  value={editChatDraft}
+                                  onChange={(e) => setEditChatDraft(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      void saveChatEdit(msg.id);
+                                    }
+                                  }}
+                                />
+                                <div className="flex gap-2">
+                                  <button type="button" onClick={() => void saveChatEdit(msg.id)} className="text-xs text-gold">
+                                    Save
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingChatId(null);
+                                      setEditChatDraft("");
+                                    }}
+                                    className="text-xs text-[var(--text-muted)]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              msg.body &&
+                              msg.body !== "Photo" && (
+                                <p className="text-sm">
+                                  {msg.body}
+                                  {msg.edited_at && (
+                                    <span className="text-[10px] text-[var(--text-muted)] ml-1">(edited)</span>
+                                  )}
+                                </p>
+                              )
+                            )}
+                            {msg.attachment_url && msg.attachment_kind === "image" && (
+                              <img
+                                src={msg.attachment_url}
+                                alt=""
+                                className="mt-2 max-h-48 sm:max-h-56 rounded-lg max-w-full w-auto object-contain"
+                              />
+                            )}
+                            {isMember && (
+                              <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                                {canEditChatMessage(msg.created_at, msg.user_id, currentUser?.id) &&
+                                  editingChatId !== msg.id && (
+                                    <>
+                                      {!msg.attachment_url && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setEditingChatId(msg.id);
+                                            setEditChatDraft(msg.body || "");
+                                          }}
+                                          className="hover-action-text text-xs text-gold"
+                                        >
+                                          Edit
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => setConfirmDeleteChat(msg.id)}
+                                        className="hover-action-text text-xs text-red-400"
+                                      >
+                                        Delete
+                                      </button>
+                                    </>
+                                  )}
+                                <button type="button" onClick={() => setReplyTo(msg)} className="hover-action-text text-xs text-gold">
+                                  Reply
+                                </button>
+                                {msg.user_id !== currentUser?.id && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setReportTarget(msg)}
+                                    className="hover-action-text text-xs text-[#ff2a2a]"
+                                  >
+                                    Report
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            {canReact && (
+                              <ChatReactions
+                                placement="chips"
+                                summary={postReactions[msg.id] || emptyReactionSummary()}
+                                onPick={(emoji) => void reactToCommunityPost(msg.id, emoji)}
+                                disabled={!isMember}
+                              />
+                            )}
+                          </>
+                        );
+
+                        return body;
+                      })()}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+            <div ref={chatEndRef} />
+          </div>
+          {isMember ? (
+            <div>
+              {replyTo && (
+                <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
+                  <span>Replying to {replyTo.profiles?.display_name || replyTo.profiles?.username || "User"}</span>
+                  <button onClick={() => setReplyTo(null)} className="text-gold hover:underline">Cancel</button>
+                </div>
+              )}
+              {chatPreview && (
+                <div className="flex items-center gap-2 mb-2">
+                  <img src={chatPreview} alt="" className="w-16 h-16 object-cover rounded-lg" />
+                  <button onClick={() => setChatFile(null)} className="text-xs text-red-400 hover:underline">Remove</button>
+                </div>
+              )}
+              <div className="flex gap-2">
+                <input
+                  className="cinema-input flex-1 min-w-0 text-base sm:text-sm"
+                  placeholder="Type a message..."
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && void sendChat()}
+                  onPaste={handleChatPaste}
+                />
+                <button
+                  onClick={() => chatFileRef.current?.click()}
+                  className="btn-outline-gold text-sm px-3 shrink-0 touch-manipulation min-h-[2.75rem] sm:min-h-0"
+                  aria-label="Add photo"
+                  title="Add photo"
+                >
+                  <PhotoIcon />
+                </button>
+                <button
+                  onClick={() => void sendChat()}
+                  disabled={sending}
+                  className="btn-gold shrink-0 px-4 touch-manipulation min-h-[2.75rem] sm:min-h-0"
+                >
+                  Send
+                </button>
+              </div>
+              <input
+                ref={chatFileRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => takeChatImage(e.target.files?.[0] || null)}
+              />
+            </div>
+          ) : (
+            <p className="text-sm text-[var(--text-muted)]">Join the community to chat</p>
+          )}
+        </div>
+      )}
+
+      {tab === "posts" && (
+        <div>
+          {isAdmin && (
+            <div className="cinema-card p-4 mb-4">
+              <textarea
+                className="cinema-input min-h-[80px] mb-3"
+                placeholder="Write a post (admins only)..."
+                value={newPost}
+                onChange={(e) => setNewPost(e.target.value)}
+              />
+              {postFile && (
+                <div className="flex items-center gap-2 mb-3">
+                  {postPreview ? (
+                    <img src={postPreview} alt="" className="w-16 h-16 object-cover rounded-lg" />
+                  ) : (
+                    <span className="w-10 h-10 rounded-lg bg-[var(--bg-elevated)] flex items-center justify-center text-gold">
+                      <ClipIcon />
+                    </span>
+                  )}
+                  <button onClick={() => setPostFile(null)} className="text-xs text-red-400 hover:underline">Remove</button>
+                </div>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => postPhotoRef.current?.click()}
+                  className="btn-outline-gold text-sm px-3 touch-manipulation min-h-[2.75rem] sm:min-h-0"
+                  aria-label="Add photo"
+                  title="Add photo"
+                >
+                  <PhotoIcon />
+                </button>
+                <button
+                  onClick={() => postFileRef.current?.click()}
+                  className="btn-outline-gold text-sm px-3 touch-manipulation min-h-[2.75rem] sm:min-h-0"
+                  aria-label="Add file"
+                  title="Add file"
+                >
+                  <ClipIcon />
+                </button>
+                <button
+                  onClick={() => void createPost()}
+                  disabled={sending}
+                  className="btn-gold text-sm flex-1 sm:flex-none touch-manipulation min-h-[2.75rem] sm:min-h-0"
+                >
+                  Post
+                </button>
+              </div>
+              <input
+                ref={postPhotoRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => setPostFile(e.target.files?.[0] || null)}
+              />
+              <input
+                ref={postFileRef}
+                type="file"
+                className="hidden"
+                onChange={(e) => setPostFile(e.target.files?.[0] || null)}
+              />
+            </div>
+          )}
+          <div className="space-y-4">
+            {regularPosts.length === 0 ? (
+              <p className="text-[var(--text-muted)] text-sm text-center py-10">No posts yet.</p>
+            ) : (
+              regularPosts.map((post) => (
+                <div key={post.id} className="cinema-card p-3 sm:p-4">
+                  {post.user_id !== currentUser?.id && currentUser ? (
+                    <ChatReactions
+                      placement="community"
+                      summary={postReactions[post.id] || emptyReactionSummary()}
+                      onPick={(emoji) => void reactToCommunityPost(post.id, emoji)}
+                      disabled={!isMember}
+                    >
+                      <div className="flex items-center gap-2 mb-2">
+                        <ProfileChip profile={post.profiles} userId={post.user_id} size={32} />
+                        <span className="text-xs text-[var(--text-muted)]">{formatStamp(post.created_at)}</span>
+                      </div>
+                      {post.body?.trim() && post.body.trim() !== post.attachment_name && (
+                        <p className="text-sm whitespace-pre-wrap">{post.body}</p>
+                      )}
+                      {post.attachment_url && post.attachment_kind === "image" && (
+                        <img src={post.attachment_url} alt="" className="mt-3 max-h-56 sm:max-h-72 rounded-lg w-full max-w-full object-contain" />
+                      )}
+                      {post.attachment_url && post.attachment_kind !== "image" && (
+                        <a
+                          href={post.attachment_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-3 inline-flex items-center justify-center w-10 h-10 rounded-lg bg-[var(--bg-elevated)] text-gold hover:border-[var(--gold)]"
+                          aria-label="Download file"
+                        >
+                          <ClipIcon />
+                        </a>
+                      )}
+                      <div className="flex gap-3 mt-3">
+                        {isAdmin && post.user_id === currentUser?.id && (
+                          <button onClick={() => setConfirmDeletePost(post.id)} className="text-xs text-red-400 hover:underline">
+                            Delete
+                          </button>
+                        )}
+                        <button type="button" onClick={() => setReportTarget(post)} className="hover-action-text text-xs text-[#ff2a2a]">
+                          Report
+                        </button>
+                      </div>
+                    </ChatReactions>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2 mb-2">
+                        <ProfileChip profile={post.profiles} userId={post.user_id} size={32} />
+                        <span className="text-xs text-[var(--text-muted)]">{formatStamp(post.created_at)}</span>
+                      </div>
+                      {post.body?.trim() && post.body.trim() !== post.attachment_name && (
+                        <p className="text-sm whitespace-pre-wrap">{post.body}</p>
+                      )}
+                      {post.attachment_url && post.attachment_kind === "image" && (
+                        <img src={post.attachment_url} alt="" className="mt-3 max-h-56 sm:max-h-72 rounded-lg w-full max-w-full object-contain" />
+                      )}
+                      {post.attachment_url && post.attachment_kind !== "image" && (
+                        <a
+                          href={post.attachment_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="mt-3 inline-flex items-center justify-center w-10 h-10 rounded-lg bg-[var(--bg-elevated)] text-gold hover:border-[var(--gold)]"
+                          aria-label="Download file"
+                        >
+                          <ClipIcon />
+                        </a>
+                      )}
+                      <div className="flex gap-3 mt-3">
+                        {isAdmin && post.user_id === currentUser?.id && (
+                          <button onClick={() => setConfirmDeletePost(post.id)} className="text-xs text-red-400 hover:underline">
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === "members" && (
+        <div className="space-y-3">
+          {members.map((m) => (
+            <div key={m.user_id} className="cinema-card p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <Link href={profileHref({ id: m.profiles?.id || m.user_id, username: m.profiles?.username })} className="flex items-center gap-3 min-w-0">
+                <Avatar url={m.profiles?.avatar_url} name={displayName(m.profiles)} size={40} />
+                <div className="min-w-0">
+                  <p className="font-medium text-sm">{m.profiles?.display_name || m.profiles?.username}</p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    {roleLabel(m.role)}
+                    {m.joined_at ? ` · Joined ${formatJoined(m.joined_at)}` : ""}
+                    {adminRequests[m.user_id] === "pending" ? " · requested admin" : ""}
+                  </p>
+                </div>
+              </Link>
+              {m.user_id === currentUser?.id && isMember && !isAdmin && (
+                <button
+                  onClick={() => setConfirmAdminRequest(true)}
+                  disabled={adminRequested}
+                  className="text-xs text-gold hover:underline disabled:text-[var(--text-muted)]"
+                >
+                  {adminRequested ? "requested admin" : "Request admin"}
+                </button>
+              )}
+              {isAdmin && m.user_id !== currentUser?.id && m.role !== "owner" && (
+                <div className="flex gap-2">
+                  {m.role === "member" && adminRequests[m.user_id] === "pending" && (
+                    <button onClick={() => setAdminDecision({ userId: m.user_id, approve: false })} className="text-xs text-[var(--text-muted)] hover:underline">
+                      Deny admin
+                    </button>
+                  )}
+                  {m.role === "member" && (
+                    <button onClick={() => setAdminDecision({ userId: m.user_id, approve: true })} className="text-xs text-gold hover:underline">
+                      Make admin
+                    </button>
+                  )}
+                  <button onClick={() => void removeMember(m.user_id)} className="text-xs text-red-400 hover:underline">
+                    Remove
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {confirmLeave && (
+        <ConfirmDialog
+          title="Are you sure you want to leave?"
+          confirmLabel="Leave"
+          onCancel={() => setConfirmLeave(false)}
+          onConfirm={() => void leaveCommunity()}
+        />
+      )}
+      {confirmAdminRequest && (
+        <ConfirmDialog
+          title="Are you sure you want to request admin?"
+          confirmLabel="Request admin"
+          onCancel={() => setConfirmAdminRequest(false)}
+          onConfirm={() => void requestAdmin()}
+        />
+      )}
+      {adminDecision && (
+        <ConfirmDialog
+          title={adminDecision.approve
+            ? "Are you sure you want to give this person admin?"
+            : "Are you sure you want to deny this person admin?"}
+          confirmLabel={adminDecision.approve ? "Give admin" : "Deny"}
+          onCancel={() => setAdminDecision(null)}
+          onConfirm={() => {
+            if (adminDecision.approve) void makeAdmin(adminDecision.userId);
+            else void denyAdmin(adminDecision.userId);
+          }}
+        />
+      )}
+      {confirmDeletePost && (
+        <ConfirmDialog
+          title="Are you sure you want to delete this post?"
+          confirmLabel="Delete"
+          onCancel={() => setConfirmDeletePost(null)}
+          onConfirm={() => void deletePost(confirmDeletePost)}
+        />
+      )}
+      {confirmDeleteChat && (
+        <ConfirmDialog
+          title="Delete this message?"
+          confirmLabel="Delete"
+          onCancel={() => setConfirmDeleteChat(null)}
+          onConfirm={() => void deleteChatMessage(confirmDeleteChat)}
+        />
+      )}
+      {reportTarget && (
+        <ReportModal
+          username={reportUsername(reportTarget.profiles)}
+          onClose={() => setReportTarget(null)}
+          onSubmit={submitReport}
+        />
+      )}
+      {showEditCommunity && currentUser && community && (
+        <EditCommunityModal
+          community={community}
+          userId={currentUser.id}
+          onClose={() => setShowEditCommunity(false)}
+          onSaved={(updated) => {
+            setCommunity(updated);
+            setActionError("");
+          }}
+        />
+      )}
+    </div>
+  );
+}
