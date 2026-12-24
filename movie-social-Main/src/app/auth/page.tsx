@@ -12,8 +12,7 @@ import { validatePassword } from "@/lib/auth/password";
 import FlixxedLogo from "@/components/FlixxedLogo";
 
 export default function AuthPage() {
-  const [mode, setMode] = useState<"login" | "signup" | "verify">("login");
-  const [verificationCode, setVerificationCode] = useState("");
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -116,83 +115,6 @@ export default function AuthPage() {
     }
   };
 
-  const handleVerifySubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setLoading(true);
-    setError(null);
-    setMessage(null);
-
-    if (!(await verifyCaptcha())) {
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const res = await fetch("/api/auth/verify-email", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          code: verificationCode.trim(),
-          captchaToken,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Verification failed.");
-        setCaptchaReset((value) => value + 1);
-        setLoading(false);
-        return;
-      }
-
-      writeBrowserRememberMe(true);
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
-      });
-      if (signInError) {
-        setMode("login");
-        setMessage("Email verified! Log in with your password.");
-        setError(null);
-      } else {
-        router.push("/");
-        router.refresh();
-      }
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResendVerification = async () => {
-    setLoading(true);
-    setError(null);
-    if (!(await verifyCaptcha())) {
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await fetch("/api/auth/resend-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          captchaToken,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Could not resend code.");
-      } else {
-        setMessage("A new code was sent if that account still needs verification.");
-      }
-      setCaptchaReset((value) => value + 1);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -241,31 +163,46 @@ export default function AuthPage() {
     try {
       if (mode === "signup") {
         writeBrowserRememberMe(true);
-        const res = await fetch("/api/auth/signup", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: email.trim().toLowerCase(),
-            password,
-            displayName: displayName.trim(),
-            username: username.toLowerCase().trim(),
-            birthday,
-            captchaToken,
-          }),
+        const normalizedEmail = email.trim().toLowerCase();
+        const normalizedUsername = username.toLowerCase().trim();
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
+          email: normalizedEmail,
+          password,
+          options: {
+            emailRedirectTo: `${window.location.origin}/auth/callback`,
+            data: {
+              full_name: displayName.trim(),
+              username: normalizedUsername,
+              birthday,
+            },
+          },
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setError(data.error || "Sign up failed.");
-          if (data.userCreated && data.email) {
-            setMode("verify");
-            setEmail(String(data.email));
-            setMessage("Account created, but the email could not be sent. Use Resend code below.");
-          }
+        if (signUpError) {
+          setError(signUpError.message);
           setCaptchaReset((value) => value + 1);
-        } else {
-          setMode("verify");
-          setVerificationCode("");
-          setMessage(`We sent a 6-digit code to ${email.trim().toLowerCase()}. Enter it below to finish.`);
+        } else if (signUpData.user) {
+          if (signUpData.session) {
+            const { error: profileError } = await supabase
+              .from("profiles")
+              .update({
+                username: normalizedUsername,
+                display_name: displayName.trim(),
+                birthday,
+              })
+              .eq("id", signUpData.user.id);
+            if (profileError) {
+              setError(profileError.message);
+              setCaptchaReset((value) => value + 1);
+            } else {
+              router.push("/");
+              router.refresh();
+            }
+          } else {
+            setMode("login");
+            setMessage(`Check your email to confirm ${normalizedEmail}, then log in.`);
+            setError(null);
+            setCaptchaReset((value) => value + 1);
+          }
         }
       } else {
         const identifier = email.trim().replace(/^@/, "");
@@ -295,21 +232,14 @@ export default function AuthPage() {
           setError(error.message);
           setCaptchaReset((value) => value + 1);
         } else if (signInData.user) {
-          const needsVerify =
+          const needsEmailConfirm =
             userHasEmailPasswordIdentity(signInData.user.identities) &&
-            (
-              await supabase
-                .from("profiles")
-                .select("email_verified_at")
-                .eq("id", signInData.user.id)
-                .maybeSingle()
-            ).data?.email_verified_at == null;
+            !signInData.user.email_confirmed_at;
 
-          if (needsVerify) {
+          if (needsEmailConfirm) {
             await supabase.auth.signOut();
             setEmail(loginEmail);
-            setMode("verify");
-            setError("Verify your email with the code we sent you.");
+            setError("Confirm your email using the link we sent you, then try logging in again.");
             setCaptchaReset((value) => value + 1);
           } else {
             router.push("/");
@@ -340,18 +270,10 @@ export default function AuthPage() {
           <div>
           <div className="text-center mb-8">
             <h1 className="text-2xl font-bold mb-2">
-              {mode === "login"
-                ? "Login to Flixxed"
-                : mode === "signup"
-                  ? "Sign up for Flixxed"
-                  : "Verify your email"}
+              {mode === "login" ? "Login to Flixxed" : "Sign up for Flixxed"}
             </h1>
             <p className="text-sm text-[var(--text-secondary)]">
-              {mode === "login"
-                ? "Welcome back"
-                : mode === "signup"
-                  ? "Create your free account"
-                  : "Enter the 6-digit code we emailed you"}
+              {mode === "login" ? "Welcome back" : "Create your free account"}
             </p>
           </div>
 
@@ -362,7 +284,6 @@ export default function AuthPage() {
             <div className="mb-4 p-3 rounded-lg bg-green-900/30 border border-green-700 text-green-200 text-sm">{message}</div>
           )}
 
-          {mode !== "verify" && (
           <button
             onClick={handleGoogleLogin}
             disabled={loading}
@@ -376,9 +297,7 @@ export default function AuthPage() {
             </svg>
             Continue with Google
           </button>
-          )}
 
-          {mode !== "verify" && (
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-[var(--border)]"></div>
@@ -387,65 +306,7 @@ export default function AuthPage() {
               <span className="bg-[var(--bg-card)] px-3 text-[var(--text-muted)]">or</span>
             </div>
           </div>
-          )}
 
-          {mode === "verify" ? (
-            <form onSubmit={handleVerifySubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm text-[var(--text-secondary)] mb-1.5">Email</label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className={inputClass(false) + " pl-4"}
-                  placeholder="you@example.com"
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-[var(--text-secondary)] mb-1.5">Verification code</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  required
-                  maxLength={6}
-                  value={verificationCode}
-                  onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                  className={inputClass(false) + " pl-4 tracking-widest"}
-                  placeholder="123456"
-                />
-              </div>
-              {!password && (
-                <div>
-                  <label className="block text-sm text-[var(--text-secondary)] mb-1.5">Password</label>
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className={inputClass(false) + " pl-4"}
-                    placeholder="Your account password"
-                  />
-                  <p className="text-xs text-[var(--text-muted)] mt-1">
-                    Needed once to sign you in after verification.
-                  </p>
-                </div>
-              )}
-              <RecaptchaCheckbox onChange={handleCaptchaChange} resetKey={captchaReset} />
-              <button type="submit" disabled={loading} className="w-full btn-gold py-3 disabled:opacity-60">
-                {loading ? "Please wait..." : "Verify and continue"}
-              </button>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={handleResendVerification}
-                className="w-full text-sm text-gold hover:underline disabled:opacity-60"
-              >
-                Resend code
-              </button>
-            </form>
-          ) : (
           <form onSubmit={handleEmailAuth} className="space-y-4">
             {mode === "signup" && (
               <>
@@ -584,25 +445,9 @@ export default function AuthPage() {
               {loading ? "Please wait..." : mode === "login" ? "Login" : "Sign up"}
             </button>
           </form>
-          )}
 
           <p className="mt-6 text-center text-sm text-[var(--text-secondary)]">
-            {mode === "verify" ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("login");
-                    setError(null);
-                    setMessage(null);
-                    setVerificationCode("");
-                  }}
-                  className="text-gold hover:underline"
-                >
-                  Back to login
-                </button>
-              </>
-            ) : mode === "login" ? (
+            {mode === "login" ? (
               <>
                 Don&apos;t have an account?{" "}
                 <button
@@ -616,18 +461,6 @@ export default function AuthPage() {
                   className="text-gold hover:underline"
                 >
                   Sign up
-                </button>
-                {" · "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("verify");
-                    setError(null);
-                    setMessage(null);
-                  }}
-                  className="text-gold hover:underline"
-                >
-                  Enter verification code
                 </button>
               </>
             ) : (

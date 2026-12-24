@@ -14,15 +14,24 @@ export async function GET(request: Request) {
     if (!error) {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        try {
-          const admin = createAdminClient();
-          await admin
-            .from("profiles")
-            .update({ email_verified_at: new Date().toISOString() })
-            .eq("id", user.id)
-            .is("email_verified_at", null);
-        } catch {
-          // OAuth login still succeeds if service role is missing
+        const meta = user.user_metadata ?? {};
+        const profilePatch: Record<string, string> = {};
+        if (typeof meta.username === "string" && meta.username.trim()) {
+          profilePatch.username = meta.username.trim().toLowerCase();
+        }
+        if (typeof meta.full_name === "string" && meta.full_name.trim()) {
+          profilePatch.display_name = meta.full_name.trim();
+        }
+        if (typeof meta.birthday === "string" && meta.birthday.trim()) {
+          profilePatch.birthday = meta.birthday.trim();
+        }
+        if (Object.keys(profilePatch).length > 0) {
+          try {
+            const admin = createAdminClient();
+            await admin.from("profiles").update(profilePatch).eq("id", user.id);
+          } catch {
+            // Login still succeeds if service role is missing or username is taken
+          }
         }
       }
       return NextResponse.redirect(`${origin}${next}`);
