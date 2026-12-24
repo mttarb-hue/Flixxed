@@ -72,10 +72,13 @@ export default function Home() {
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight mb-4">
             Log. Rate. <span className="text-gold">Discuss.</span>
           </h1>
-          <p className="text-lg text-[var(--text-secondary)] max-w-2xl mx-auto mb-8">
+          <p className="text-lg text-[var(--text-secondary)] max-w-2xl mx-auto mb-3">
             Track your viewing experience with style and ease. Turn your watchlist into
             a shared journey - log your favorites effortlessly and connect with people
             who love what you love.
+          </p>
+          <p className="text-sm text-[var(--text-secondary)] max-w-2xl mx-auto mb-8">
+            About Flixxed: Flixxed is a social film and television tracking web application. Users can create a free account - including via Google Sign-In- to log watched movies, rate titles, build personal watchlists, and discuss cinema with other members.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/auth" className="btn-gold text-base px-8 py-3">Join Flixxed</Link>
