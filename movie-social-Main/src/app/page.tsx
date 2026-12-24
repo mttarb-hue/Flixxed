@@ -78,7 +78,7 @@ export default function Home() {
             who love what you love.
           </p>
           <p className="text-sm text-[var(--text-secondary)] max-w-2xl mx-auto mb-8">
-            About Flixxed: Flixxed is a social film and television tracking web application. Users can create a free account - including via Google Sign-In- to log watched movies, rate titles, build personal watchlists, and discuss cinema with other members.
+            Flixxed is a social film and television tracking web application. Users can create a free account - including via Google Sign-In- to log watched movies, rate titles, build personal watchlists, and discuss cinema with other members.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link href="/auth" className="btn-gold text-base px-8 py-3">Join Flixxed</Link>
