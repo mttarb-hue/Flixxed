@@ -427,6 +427,9 @@ export default function Navbar() {
             aria-label="Mobile navigation"
             className="sm:hidden flex flex-col border-t border-[var(--border)] py-2"
           >
+            <Link href="/" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/")}>
+              Home
+            </Link>
             {user && (
               <Link href="/profile/me" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/profile/me")}>
                 Profile
