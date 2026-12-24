@@ -419,3 +419,30 @@ a svg {
   color: var(--gold) !important;
   background-color: var(--gold-glow);
 }
+
+.notif-trigger-fab {
+  position: fixed;
+  z-index: 40;
+  left: 1rem;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border-radius: 9999px;
+  border: 1px solid var(--border);
+  background-color: color-mix(in srgb, var(--bg-secondary) 95%, transparent);
+  box-shadow:
+    0 4px 14px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+@media (min-width: 768px) {
+  .notif-trigger-fab {
+    display: none;
+  }
+}

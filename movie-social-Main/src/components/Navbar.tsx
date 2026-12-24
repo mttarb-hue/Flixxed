@@ -243,6 +243,17 @@ export default function Navbar() {
 
   const badgeCount = unreadMessages;
 
+  const notificationBellIcon = (
+    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+      />
+    </svg>
+  );
+
   return (
     <header className="sticky top-0 z-50 border-b border-[var(--border)] bg-[var(--bg-secondary)]/95 backdrop-blur-md">
       <div className="max-w-7xl mx-auto pl-2 pr-4 sm:pl-3 sm:pr-6">
@@ -269,14 +280,13 @@ export default function Navbar() {
           <nav className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             {user && (
               <button
+                type="button"
                 onClick={() => void openNotifications()}
-                className="notif-trigger relative p-2 text-[var(--text-secondary)]"
+                className="notif-trigger relative hidden md:inline-flex p-2 text-[var(--text-secondary)]"
                 title="Notifications"
+                aria-label="Notifications"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                    d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                </svg>
+                {notificationBellIcon}
                 <UnreadBadge count={badgeCount} />
               </button>
             )}
@@ -381,6 +391,20 @@ export default function Navbar() {
           </nav>
         </div>
       </div>
+
+      {mounted && user && createPortal(
+        <button
+          type="button"
+          onClick={() => void openNotifications()}
+          className="notif-trigger notif-trigger-fab relative text-[var(--text-secondary)]"
+          title="Notifications"
+          aria-label="Notifications"
+        >
+          {notificationBellIcon}
+          <UnreadBadge count={badgeCount} />
+        </button>,
+        document.body
+      )}
 
       {mounted && showNotifications && createPortal(
         <div
