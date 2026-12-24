@@ -19,8 +19,8 @@ export const metadata: Metadata = {
   title: "Flixxed — Movies, TV & Communities",
   description: "Log, rate, review and discuss films and TV shows with friends. Dark cinematic social space.",
   icons: {
-    icon: FLIXXED_LOGO_SRC,
-    apple: FLIXXED_LOGO_SRC,
+    icon: "/flixxed-favicon.png",
+    apple: "/flixxed-favicon.png",
   },
   openGraph: {
     title: "Flixxed",

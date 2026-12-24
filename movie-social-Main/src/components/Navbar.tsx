@@ -47,7 +47,9 @@ export default function Navbar() {
   const [messageGroups, setMessageGroups] = useState<UnreadGroup[]>([]);
   const [mounted, setMounted] = useState(false);
   const [settingsMenuOpen, setSettingsMenuOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const settingsMenuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuRef = useRef<HTMLElement>(null);
   const router = useRouter();
   const supabase = createClient();
 
@@ -57,6 +59,14 @@ export default function Navbar() {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
       event.preventDefault();
       router.push(href);
+    };
+  }
+
+  function mobileNavClick(href: string) {
+    return (event: React.MouseEvent<HTMLAnchorElement>) => {
+      setMobileMenuOpen(false);
+      setSettingsMenuOpen(false);
+      leaveProfileEdit(href)(event);
     };
   }
 
@@ -228,7 +238,11 @@ export default function Navbar() {
   useEffect(() => {
     if (!settingsMenuOpen) return;
     function onPointerDown(event: MouseEvent) {
-      if (settingsMenuRef.current && !settingsMenuRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        !settingsMenuRef.current?.contains(target) &&
+        !mobileMenuRef.current?.contains(target)
+      ) {
         setSettingsMenuOpen(false);
       }
     }
@@ -258,11 +272,11 @@ export default function Navbar() {
     <header className="sticky top-0 z-50 border-b border-[var(--border)] bg-[var(--bg-secondary)]/95 backdrop-blur-md">
       <div className="max-w-7xl mx-auto pl-2 pr-4 sm:pl-3 sm:pr-6">
         <div className="flex items-center justify-between h-16 gap-2 sm:gap-3">
-          <div className="flex items-center shrink-0 -ml-0.5 sm:ml-0">
+          <div className="hidden sm:flex items-center shrink-0 -ml-0.5 sm:ml-0">
             <FlixxedLogo variant="nav" linkToHome priority />
           </div>
 
-          <form onSubmit={handleSearch} className="flex-1 min-w-0 max-w-md mx-1 sm:mx-2">
+          <form onSubmit={handleSearch} className="flex-1 min-w-0 max-w-none sm:max-w-md mx-0 sm:mx-2">
             <div className="relative flex items-center">
               <svg className="absolute left-3.5 w-4 h-4 text-[var(--text-muted)] pointer-events-none z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -277,7 +291,23 @@ export default function Navbar() {
             </div>
           </form>
 
-          <nav className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
+          <button
+            type="button"
+            className="sm:hidden flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--gold)]"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-navigation"
+            onClick={() => {
+              if (mobileMenuOpen) setSettingsMenuOpen(false);
+              setMobileMenuOpen(!mobileMenuOpen);
+            }}
+          >
+            <span className="block h-0.5 w-6 rounded bg-white" />
+            <span className="block h-0.5 w-6 rounded bg-white" />
+            <span className="block h-0.5 w-6 rounded bg-white" />
+          </button>
+
+          <nav className="hidden sm:flex items-center gap-1 sm:gap-2 flex-shrink-0">
             {user && (
               <button
                 type="button"
@@ -390,6 +420,61 @@ export default function Navbar() {
             )}
           </nav>
         </div>
+        {mobileMenuOpen && (
+          <nav
+            id="mobile-navigation"
+            ref={mobileMenuRef}
+            aria-label="Mobile navigation"
+            className="sm:hidden flex flex-col border-t border-[var(--border)] py-2"
+          >
+            {user && (
+              <Link href="/profile/me" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/profile/me")}>
+                Profile
+              </Link>
+            )}
+            <button
+              type="button"
+              className="w-full px-3 py-2.5 text-left text-sm text-white"
+              aria-expanded={settingsMenuOpen}
+              onClick={() => setSettingsMenuOpen((open) => !open)}
+            >
+              Settings
+            </button>
+            {settingsMenuOpen && (
+              <div className="flex flex-col border-l border-[var(--border)] ml-4 mb-1">
+                <Link href="/terms" className="px-3 py-2 text-sm text-[var(--text-secondary)]" onClick={() => { setMobileMenuOpen(false); setSettingsMenuOpen(false); }}>
+                  Terms &amp; Conditions
+                </Link>
+                <Link href="/privacy" className="px-3 py-2 text-sm text-[var(--text-secondary)]" onClick={() => { setMobileMenuOpen(false); setSettingsMenuOpen(false); }}>
+                  Privacy Policy
+                </Link>
+              </div>
+            )}
+            <Link href="/search" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/search")}>
+              Discover
+            </Link>
+            <Link href="/communities" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/communities")}>
+              Communities
+            </Link>
+            {user ? (
+              <>
+                <Link href="/messages" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/messages")}>
+                  Messages
+                </Link>
+                <Link href="/watchlists" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/watchlists")}>
+                  My Watchlists
+                </Link>
+                <Link href="/my-reviews" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/my-reviews")}>
+                  My reviews
+                </Link>
+              </>
+            ) : (
+              <Link href="/auth" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/auth")}>
+                Login / Sign up
+              </Link>
+            )}
+          </nav>
+        )}
       </div>
 
       {mounted && user && createPortal(
