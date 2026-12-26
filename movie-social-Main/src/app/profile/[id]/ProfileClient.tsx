@@ -279,14 +279,22 @@ export default function ProfileClient() {
       setCanViewContent(viewable);
 
       if (viewable) {
-        const { data: watches } = await supabase
-          .from("watched")
-          .select("*")
-          .eq("user_id", profileData.id)
-          .order("created_at", { ascending: false });
+        const watches: any[] = [];
+        const watchPageSize = 1000;
+        for (let from = 0; ; from += watchPageSize) {
+          const { data: page } = await supabase
+            .from("watched")
+            .select("*")
+            .eq("user_id", profileData.id)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: true })
+            .range(from, from + watchPageSize - 1);
+          watches.push(...(page || []));
+          if (!page || page.length < watchPageSize) break;
+        }
 
-        setRecentWatches((watches || []).filter((w: any) => !w.is_favourite));
-        setFavouriteWatches((watches || []).filter((w: any) => w.is_favourite));
+        setRecentWatches(watches.filter((w: any) => !w.is_favourite));
+        setFavouriteWatches(watches.filter((w: any) => w.is_favourite));
 
         if (own) await ensureDefaultCollections(supabase, profileData.id);
 
@@ -690,13 +698,20 @@ export default function ProfileClient() {
     );
   }
 
-  const loggedItems = collections.flatMap((collection) =>
-    (collectionItems[collection.id] || []).map((item) => ({
-      ...item,
-      collection_id: collection.id,
-      collection_name: collection.name,
-    }))
-  );
+  const loggedGroups = [
+    ...(isOwnProfile || !profile.favourite_watches_private
+      ? [{ id: "favourites", name: "Favourite Watches", items: favouriteWatches }]
+      : []),
+    ...collections.map((collection) => ({
+      id: collection.id,
+      name: collection.name,
+      items: collectionItems[collection.id] || [],
+    })),
+    ...(isOwnProfile || !profile.recent_watches_private
+      ? [{ id: "recent", name: "Recent Watches", items: recentWatches }]
+      : []),
+  ];
+  const loggedCount = loggedGroups.reduce((total, group) => total + group.items.length, 0);
   const canViewLogged =
     isOwnProfile ||
     (canViewContent && !iBlockedThem && !theyBlockedMe && (!profile.is_private || isFollowing));
@@ -857,7 +872,7 @@ export default function ProfileClient() {
                     )}
 
                     {canViewContent ? (
-                      <div className="flex flex-wrap gap-6 text-sm mb-4">
+                      <div className="flex flex-wrap gap-4 text-sm mb-4">
                         <button type="button" onClick={() => openPeople("followers")} className="hover:text-gold">
                           <span className="font-semibold text-gold">{followersCount}</span>{" "}
                           <span className="text-[var(--text-muted)]">Followers</span>
@@ -872,7 +887,7 @@ export default function ProfileClient() {
                             onClick={() => setShowLoggedModal(true)}
                             className="hover:text-gold"
                           >
-                            <span className="font-semibold text-gold">{loggedItems.length}</span>{" "}
+                            <span className="font-semibold text-gold">{loggedCount}</span>{" "}
                             <span className="text-[var(--text-muted)]">Logged</span>
                           </button>
                         ) : (
@@ -1338,7 +1353,7 @@ export default function ProfileClient() {
               <div>
                 <h3 className="text-xl font-semibold">Logged</h3>
                 <p className="text-sm text-[var(--text-muted)]">
-                  {loggedItems.length} {loggedItems.length === 1 ? "movie or show" : "movies and shows"}
+                  {loggedCount} {loggedCount === 1 ? "movie or show" : "movies and shows"}
                 </p>
               </div>
               <button
@@ -1350,23 +1365,23 @@ export default function ProfileClient() {
                 ×
               </button>
             </div>
-            {loggedItems.length === 0 ? (
+            {loggedCount === 0 ? (
               <p className="text-sm text-[var(--text-muted)]">Nothing logged in collections yet.</p>
             ) : (
               <div className="space-y-7">
-                {collections.map((collection) => {
-                  const items = collectionItems[collection.id] || [];
+                {loggedGroups.map((group) => {
+                  const items = group.items;
                   if (items.length === 0) return null;
                   return (
-                    <section key={collection.id}>
+                    <section key={group.id}>
                       <h4 className="font-semibold mb-3">
-                        {collection.name}{" "}
+                        {group.name}{" "}
                         <span className="text-xs font-normal text-[var(--text-muted)]">({items.length})</span>
                       </h4>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
                         {items.map((item) => (
                           <Link
-                            key={`${collection.id}-${item.id}`}
+                            key={`${group.id}-${item.id}`}
                             href={`/title/${item.media_type}/${item.tmdb_id}`}
                             onClick={() => setShowLoggedModal(false)}
                             className="cinema-card overflow-hidden hover:border-[var(--border-gold)] transition-colors"
