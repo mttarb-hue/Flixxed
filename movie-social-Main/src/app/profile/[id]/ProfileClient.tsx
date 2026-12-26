@@ -83,6 +83,7 @@ export default function ProfileClient() {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const [peopleModal, setPeopleModal] = useState<"followers" | "following" | null>(null);
+  const [showLoggedModal, setShowLoggedModal] = useState(false);
   const [peopleList, setPeopleList] = useState<any[]>([]);
   const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
   const [followerIds, setFollowerIds] = useState<Set<string>>(new Set());
@@ -305,13 +306,21 @@ export default function ProfileClient() {
         setCollections(cols || []);
 
         if (cols && cols.length > 0) {
-          const { data: items } = await supabase
-            .from("collection_items")
-            .select("*")
-            .eq("user_id", profileData.id)
-            .order("created_at", { ascending: false });
+          const items: any[] = [];
+          const pageSize = 1000;
+          for (let from = 0; ; from += pageSize) {
+            const { data: page } = await supabase
+              .from("collection_items")
+              .select("*")
+              .eq("user_id", profileData.id)
+              .order("created_at", { ascending: false })
+              .order("id", { ascending: true })
+              .range(from, from + pageSize - 1);
+            items.push(...(page || []));
+            if (!page || page.length < pageSize) break;
+          }
           const grouped: Record<string, any[]> = {};
-          (items || []).forEach((item: any) => {
+          items.forEach((item: any) => {
             grouped[item.collection_id] = grouped[item.collection_id] || [];
             grouped[item.collection_id].push(item);
           });
@@ -681,6 +690,17 @@ export default function ProfileClient() {
     );
   }
 
+  const loggedItems = collections.flatMap((collection) =>
+    (collectionItems[collection.id] || []).map((item) => ({
+      ...item,
+      collection_id: collection.id,
+      collection_name: collection.name,
+    }))
+  );
+  const canViewLogged =
+    isOwnProfile ||
+    (canViewContent && !iBlockedThem && !theyBlockedMe && (!profile.is_private || isFollowing));
+
   return (
     <div className="max-w-5xl mx-auto px-4 py-10">
       <div className="cinema-card p-6 sm:p-8 mb-8 relative">
@@ -814,6 +834,10 @@ export default function ProfileClient() {
                         <span className="font-semibold text-gold">{followingCount}</span>{" "}
                         <span className="text-[var(--text-muted)]">Following</span>
                       </p>
+                      <p>
+                        <span className="font-semibold text-[var(--text-muted)]">Private</span>{" "}
+                        <span className="text-[var(--text-muted)]">Logged</span>
+                      </p>
                     </div>
                     <p className="text-sm text-[var(--text-secondary)]">
                       You can&apos;t view this person&apos;s lists or activity.
@@ -842,11 +866,34 @@ export default function ProfileClient() {
                           <span className="font-semibold text-gold">{followingCount}</span>{" "}
                           <span className="text-[var(--text-muted)]">Following</span>
                         </button>
+                        {canViewLogged ? (
+                          <button
+                            type="button"
+                            onClick={() => setShowLoggedModal(true)}
+                            className="hover:text-gold"
+                          >
+                            <span className="font-semibold text-gold">{loggedItems.length}</span>{" "}
+                            <span className="text-[var(--text-muted)]">Logged</span>
+                          </button>
+                        ) : (
+                          <p>
+                            <span className="font-semibold text-[var(--text-muted)]">Private</span>{" "}
+                            <span className="text-[var(--text-muted)]">Logged</span>
+                          </p>
+                        )}
                       </div>
                     ) : (
-                      <p className="text-sm text-[var(--text-secondary)] mb-4">
-                        This account is private. Request to follow them to see their watches, followers, and lists.
-                      </p>
+                      <>
+                        <p className="text-sm text-[var(--text-secondary)] mb-4">
+                          This account is private. Request to follow them to see their watches, followers, and lists.
+                        </p>
+                        <div className="flex flex-wrap gap-6 text-sm mb-4">
+                          <p>
+                            <span className="font-semibold text-[var(--text-muted)]">Private</span>{" "}
+                            <span className="text-[var(--text-muted)]">Logged</span>
+                          </p>
+                        </div>
+                      </>
                     )}
 
                     <div className="flex flex-wrap items-center gap-3">
@@ -1274,6 +1321,82 @@ export default function ProfileClient() {
                 ))
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {showLoggedModal && canViewLogged && (
+        <div
+          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4"
+          onClick={() => setShowLoggedModal(false)}
+        >
+          <div
+            className="cinema-card p-5 sm:p-6 w-full max-w-3xl max-h-[80vh] overflow-y-auto"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4 mb-5">
+              <div>
+                <h3 className="text-xl font-semibold">Logged</h3>
+                <p className="text-sm text-[var(--text-muted)]">
+                  {loggedItems.length} {loggedItems.length === 1 ? "movie or show" : "movies and shows"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowLoggedModal(false)}
+                className="text-2xl text-[var(--text-muted)] hover:text-white"
+                aria-label="Close logged items"
+              >
+                ×
+              </button>
+            </div>
+            {loggedItems.length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)]">Nothing logged in collections yet.</p>
+            ) : (
+              <div className="space-y-7">
+                {collections.map((collection) => {
+                  const items = collectionItems[collection.id] || [];
+                  if (items.length === 0) return null;
+                  return (
+                    <section key={collection.id}>
+                      <h4 className="font-semibold mb-3">
+                        {collection.name}{" "}
+                        <span className="text-xs font-normal text-[var(--text-muted)]">({items.length})</span>
+                      </h4>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+                        {items.map((item) => (
+                          <Link
+                            key={`${collection.id}-${item.id}`}
+                            href={`/title/${item.media_type}/${item.tmdb_id}`}
+                            onClick={() => setShowLoggedModal(false)}
+                            className="cinema-card overflow-hidden hover:border-[var(--border-gold)] transition-colors"
+                            title={item.title || undefined}
+                          >
+                            <div className="aspect-[2/3] bg-[var(--bg-elevated)]">
+                              {item.poster_path ? (
+                                <img
+                                  src={posterUrl(item.poster_path, "w342") || ""}
+                                  alt={item.title || ""}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-xs text-[var(--text-muted)] text-center px-2">
+                                  {item.title || "No poster"}
+                                </div>
+                              )}
+                            </div>
+                            <div className="p-2">
+                              <p className="text-xs font-medium line-clamp-2">{item.title || "Untitled"}</p>
+                              <p className="text-[10px] text-[var(--text-muted)] capitalize">{item.media_type}</p>
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}
