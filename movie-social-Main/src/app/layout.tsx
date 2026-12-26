@@ -18,6 +18,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Flixxed — Movies, TV & Communities",
   description: "Log, rate, review and discuss films and TV shows with friends. Dark cinematic social space.",
+  robots: {
+    "max-image-preview": "none",
+  },
   icons: {
     icon: "/flixxed-favicon.png",
     apple: "/flixxed-favicon.png",
