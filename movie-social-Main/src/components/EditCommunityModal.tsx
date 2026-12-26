@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import AvatarCropModal from "@/components/AvatarCropModal";
 
 interface Community {
   id: string;
@@ -28,26 +29,31 @@ export default function EditCommunityModal({
   const [name, setName] = useState(community.name);
   const [description, setDescription] = useState(community.description || "");
   const [avatarPreview, setAvatarPreview] = useState<string | null>(community.avatar_url || null);
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarFile, setAvatarFile] = useState<Blob | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!avatarFile) return;
+    if (!avatarFile) {
+      setAvatarPreview(community.avatar_url || null);
+      return;
+    }
     const url = URL.createObjectURL(avatarFile);
     setAvatarPreview(url);
     return () => URL.revokeObjectURL(url);
-  }, [avatarFile]);
+  }, [avatarFile, community.avatar_url]);
 
   function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       setError("Please choose an image file.");
       return;
     }
     setError("");
-    setAvatarFile(file);
+    setCropFile(file);
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -66,11 +72,10 @@ export default function EditCommunityModal({
 
     let avatarUrl = community.avatar_url || null;
     if (avatarFile) {
-      const ext = avatarFile.name.split(".").pop() || "jpg";
-      const path = `${userId}/community-${community.id}-${Date.now()}.${ext}`;
+      const path = `${userId}/community-${community.id}-${Date.now()}.jpg`;
       const { error: uploadErr } = await supabase.storage
         .from("Avatars")
-        .upload(path, avatarFile, { upsert: true });
+        .upload(path, avatarFile, { upsert: true, contentType: "image/jpeg" });
       if (uploadErr) {
         setError(uploadErr.message);
         setSaving(false);
@@ -129,6 +134,7 @@ export default function EditCommunityModal({
   }
 
   return (
+    <>
     <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
       <div className="cinema-card p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between mb-6">
@@ -203,5 +209,16 @@ export default function EditCommunityModal({
         </form>
       </div>
     </div>
+    {cropFile && (
+      <AvatarCropModal
+        file={cropFile}
+        onCancel={() => setCropFile(null)}
+        onConfirm={(blob) => {
+          setAvatarFile(blob);
+          setCropFile(null);
+        }}
+      />
+    )}
+    </>
   );
 }

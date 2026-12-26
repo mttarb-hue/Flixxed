@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { posterUrl } from "@/lib/tmdb";
 import FlixxedLogo from "@/components/FlixxedLogo";
+import AvatarCropModal from "@/components/AvatarCropModal";
 
 export default function CommunitiesPage() {
   const [communities, setCommunities] = useState<any[]>([]);
@@ -14,7 +15,8 @@ export default function CommunitiesPage() {
   const [description, setDescription] = useState("");
   const [isPublic, setIsPublic] = useState(true);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarFile, setAvatarFile] = useState<Blob | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [titleQuery, setTitleQuery] = useState("");
   const [titleResults, setTitleResults] = useState<any[]>([]);
   const [selectedTitle, setSelectedTitle] = useState<any>(null);
@@ -26,6 +28,16 @@ export default function CommunitiesPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
   const router = useRouter();
+
+  useEffect(() => {
+    if (!avatarFile) {
+      setAvatarPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(avatarFile);
+    setAvatarPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [avatarFile]);
 
   useEffect(() => {
     loadCommunities();
@@ -97,10 +109,14 @@ export default function CommunitiesPage() {
 
   function handlePhotoSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    setAvatarFile(file);
-    const url = URL.createObjectURL(file);
-    setAvatarPreview(url);
+    if (file.type && !file.type.startsWith("image/")) {
+      setError("Please choose an image file.");
+      return;
+    }
+    setError("");
+    setCropFile(file);
   }
 
   async function handleCreate(e: React.FormEvent) {
@@ -132,16 +148,18 @@ export default function CommunitiesPage() {
 
     // Upload photo if selected
     if (avatarFile) {
-      const ext = avatarFile.name.split(".").pop();
-      const path = `${user.id}/community-${Date.now()}.${ext}`;
+      const path = `${user.id}/community-${Date.now()}.jpg`;
       const { error: uploadErr } = await supabase.storage
         .from("Avatars")
-        .upload(path, avatarFile, { upsert: true });
+        .upload(path, avatarFile, { upsert: true, contentType: "image/jpeg" });
 
-      if (!uploadErr) {
-        const { data: urlData } = supabase.storage.from("Avatars").getPublicUrl(path);
-        avatarUrl = urlData.publicUrl;
+      if (uploadErr) {
+        setError(uploadErr.message);
+        setLoading(false);
+        return;
       }
+      const { data: urlData } = supabase.storage.from("Avatars").getPublicUrl(path);
+      avatarUrl = urlData.publicUrl;
     }
 
     const insertPayload: Record<string, unknown> = {
@@ -397,6 +415,7 @@ export default function CommunitiesPage() {
                     setShowCreate(false);
                     setAvatarPreview(null);
                     setAvatarFile(null);
+                    setCropFile(null);
                   }}
                   className="btn-outline-gold flex-1"
                 >
@@ -406,6 +425,17 @@ export default function CommunitiesPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {cropFile && (
+        <AvatarCropModal
+          file={cropFile}
+          onCancel={() => setCropFile(null)}
+          onConfirm={(blob) => {
+            setAvatarFile(blob);
+            setCropFile(null);
+          }}
+        />
       )}
 
       <div className="space-y-4">

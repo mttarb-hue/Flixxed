@@ -105,7 +105,9 @@ export default function CommunityClient() {
   const router = useRouter();
   const supabase = createClient();
   const communityId = params.id as string;
-  const chatEndRef = useRef<HTMLDivElement>(null);
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const shouldAutoScrollChatRef = useRef(true);
+  const previousChatCountRef = useRef(0);
   const chatFileRef = useRef<HTMLInputElement>(null);
   const postFileRef = useRef<HTMLInputElement>(null);
   const postPhotoRef = useRef<HTMLInputElement>(null);
@@ -152,10 +154,6 @@ export default function CommunityClient() {
     }, 4000);
     return () => window.clearInterval(timer);
   }, [communityId]);
-
-  useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [posts, tab]);
 
   useEffect(() => {
     if (!chatFile || !chatFile.type.startsWith("image/")) {
@@ -640,6 +638,15 @@ export default function CommunityClient() {
     return map;
   }, [chatPosts]);
 
+  useEffect(() => {
+    const hasNewMessages = chatPosts.length > previousChatCountRef.current;
+    previousChatCountRef.current = chatPosts.length;
+    if (!hasNewMessages || tab !== "chat" || !shouldAutoScrollChatRef.current) return;
+    const chatContainer = chatContainerRef.current;
+    if (!chatContainer) return;
+    chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "smooth" });
+  }, [chatPosts.length, tab]);
+
   if (loading) {
     return <BrandLoading label="Loading community..." />;
   }
@@ -747,7 +754,15 @@ export default function CommunityClient() {
 
       {tab === "chat" && (
         <div>
-          <div className="cinema-card p-3 sm:p-4 mb-3 sm:mb-4 min-h-[min(420px,50dvh)] max-h-[min(720px,calc(100dvh-16rem))] sm:min-h-[480px] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overscroll-contain space-y-3">
+          <div
+            ref={chatContainerRef}
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              shouldAutoScrollChatRef.current =
+                element.scrollHeight - element.scrollTop - element.clientHeight < 100;
+            }}
+            className="cinema-card p-3 sm:p-4 mb-3 sm:mb-4 min-h-[min(420px,50dvh)] max-h-[min(720px,calc(100dvh-16rem))] sm:min-h-[480px] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overscroll-contain space-y-3"
+          >
             {chatPosts.length === 0 ? (
               <div className="relative text-center py-10 px-4">
                 <img
@@ -905,7 +920,6 @@ export default function CommunityClient() {
                 );
               })
             )}
-            <div ref={chatEndRef} />
           </div>
           {isMember ? (
             <div>
