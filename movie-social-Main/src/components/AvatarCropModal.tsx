@@ -7,9 +7,17 @@ interface AvatarCropModalProps {
   file: File;
   onCancel: () => void;
   onConfirm: (blob: Blob) => void;
+  shape?: "circle" | "square";
+  title?: string;
 }
 
-export default function AvatarCropModal({ file, onCancel, onConfirm }: AvatarCropModalProps) {
+export default function AvatarCropModal({
+  file,
+  onCancel,
+  onConfirm,
+  shape = "circle",
+  title = "Centre your profile picture",
+}: AvatarCropModalProps) {
   const [src, setSrc] = useState("");
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -88,10 +96,10 @@ export default function AvatarCropModal({ file, onCancel, onConfirm }: AvatarCro
   return createPortal(
     <div className="fixed inset-0 z-[90] bg-black/70 flex items-center justify-center p-4">
       <div className="cinema-card p-6 w-full max-w-sm text-center">
-        <h2 className="text-lg font-semibold mb-2">Centre your profile picture</h2>
+        <h2 className="text-lg font-semibold mb-2">{title}</h2>
         <p className="text-sm text-[var(--text-secondary)] mb-4">Drag the photo with your mouse to choose how it is centred.</p>
         <div
-          className="relative mx-auto mb-4 overflow-hidden rounded-full border-2 border-[var(--border-gold)] bg-[var(--bg-elevated)] cursor-grab active:cursor-grabbing touch-none"
+          className={`relative mx-auto mb-4 overflow-hidden ${shape === "circle" ? "rounded-full" : "rounded-2xl"} border-2 border-[var(--border-gold)] bg-[var(--bg-elevated)] cursor-grab active:cursor-grabbing touch-none`}
           style={{ width: size, height: size }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}

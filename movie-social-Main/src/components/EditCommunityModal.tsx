@@ -212,6 +212,8 @@ export default function EditCommunityModal({
     {cropFile && (
       <AvatarCropModal
         file={cropFile}
+        shape="square"
+        title="Centre your community picture"
         onCancel={() => setCropFile(null)}
         onConfirm={(blob) => {
           setAvatarFile(blob);
