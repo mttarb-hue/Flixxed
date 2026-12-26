@@ -68,7 +68,7 @@ export default function TopReviewsNow() {
           <Link
             key={review.id}
             href={review.href}
-            className="cinema-card p-4 flex gap-4 items-start border border-[var(--border)] transition-all hover:border-[var(--gold)] hover:shadow-[0_0_0_1px_var(--gold),0_0_18px_rgba(212,175,55,0.2)]"
+            className="review-card-link cinema-card p-4 flex gap-4 items-start border border-[var(--border)] transition-all hover:border-[var(--gold)] hover:shadow-[0_0_0_1px_var(--gold),0_0_18px_rgba(212,175,55,0.2)]"
           >
             <div className="w-12 h-16 rounded bg-[var(--bg-elevated)] overflow-hidden flex-shrink-0">
               {review.poster_path ? (
@@ -84,7 +84,7 @@ export default function TopReviewsNow() {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold truncate">{review.title}</p>
+              <p className="review-card-title text-sm font-semibold truncate">{review.title}</p>
               <p className="text-xs text-[var(--text-muted)] mb-1">
                 {displayName(review.author)}
                 {review.rating != null && <span className="text-gold"> · ★ {Number(review.rating).toFixed(1)}</span>}

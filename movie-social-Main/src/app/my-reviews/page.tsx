@@ -204,7 +204,7 @@ export default function MyReviewsPage() {
               <Link
                 key={row.id}
                 href={`/title/${row.media_type}/${row.tmdb_id}#review-${row.id}`}
-                className="cinema-card p-4 flex gap-4 items-start border border-[var(--border)] hover:border-[var(--gold)] transition-colors"
+                className="review-card-link cinema-card p-4 flex gap-4 items-start border border-[var(--border)] hover:border-[var(--gold)] transition-colors"
               >
                 <div className="w-12 h-16 rounded bg-[var(--bg-elevated)] overflow-hidden flex-shrink-0">
                   {row.poster_path ? (
@@ -212,7 +212,7 @@ export default function MyReviewsPage() {
                   ) : null}
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="font-semibold truncate">{row.titleName}</p>
+                  <p className="review-card-title font-semibold truncate">{row.titleName}</p>
                   <p className="text-xs text-gold mb-1">★ {Number(row.rating).toFixed(1)}</p>
                   <ReviewSpoilerPreview body={row.body} containsSpoilers={row.contains_spoilers} />
                   <p className="text-xs text-[var(--text-muted)] mt-2">
@@ -235,7 +235,7 @@ export default function MyReviewsPage() {
             <Link
               key={row.id}
               href={`/title/${row.media_type}/${row.tmdb_id}#review-${row.id}`}
-              className="cinema-card p-4 flex gap-4 items-start border border-[var(--border)] hover:border-[var(--gold)] transition-colors"
+              className="review-card-link cinema-card p-4 flex gap-4 items-start border border-[var(--border)] hover:border-[var(--gold)] transition-colors"
             >
               <div className="w-12 h-16 rounded bg-[var(--bg-elevated)] overflow-hidden flex-shrink-0">
                 {row.poster_path ? (
@@ -243,7 +243,7 @@ export default function MyReviewsPage() {
                 ) : null}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold truncate">{row.title}</p>
+                <p className="review-card-title font-semibold truncate">{row.title}</p>
                 {row.author && (
                   <p className="text-xs text-[var(--text-muted)] mb-1 truncate">
                     by{" "}

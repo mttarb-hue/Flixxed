@@ -380,7 +380,7 @@ function ReviewResultsList({
         <Link
           key={row.id}
           href={`/title/${row.media_type}/${row.tmdb_id}#review-${row.id}`}
-          className="cinema-card p-4 flex gap-4 items-start hover:border-[var(--border-gold)] transition-colors block"
+          className="review-card-link cinema-card p-4 flex gap-4 items-start hover:border-[var(--border-gold)] transition-colors block"
         >
           <div className="w-12 h-16 rounded bg-[var(--bg-elevated)] overflow-hidden flex-shrink-0">
             {row.poster_path ? (
@@ -388,7 +388,7 @@ function ReviewResultsList({
             ) : null}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold truncate">{row.title}</p>
+            <p className="review-card-title font-semibold truncate">{row.title}</p>
             {row.author && (
               <p className="text-xs text-[var(--text-muted)] mb-1 truncate">
                 by <span className="text-gold">{displayName(row.author)}</span>

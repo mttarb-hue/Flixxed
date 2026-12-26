@@ -255,6 +255,20 @@ a:not(.brand-link):hover {
   }
 }
 
+@media (min-width: 1200px) and (hover: hover) and (pointer: fine) {
+  a.review-card-link:not(.brand-link):hover {
+    text-decoration: none !important;
+  }
+
+  a.review-card-link:not(.brand-link):hover * {
+    text-decoration: none !important;
+  }
+
+  a.review-card-link:not(.brand-link):hover .review-card-title {
+    text-decoration: underline !important;
+  }
+}
+
 a.brand-link:hover {
   text-decoration: none;
 }
@@ -399,6 +413,13 @@ a svg {
 .hover-action-text:hover {
   text-decoration: underline;
   transform: scale(1.06);
+}
+
+@media (max-width: 1199.98px), (hover: none), (pointer: coarse) {
+  :where(*:hover),
+  :where(*:hover) * {
+    text-decoration: none !important;
+  }
 }
 
 .hover-action-icon {
