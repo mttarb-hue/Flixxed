@@ -108,6 +108,7 @@ export default function CommunityClient() {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const shouldAutoScrollChatRef = useRef(true);
   const previousChatCountRef = useRef(0);
+  const initialChatScrollRef = useRef(false);
   const chatFileRef = useRef<HTMLInputElement>(null);
   const postFileRef = useRef<HTMLInputElement>(null);
   const postPhotoRef = useRef<HTMLInputElement>(null);
@@ -142,6 +143,8 @@ export default function CommunityClient() {
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
   const [editChatDraft, setEditChatDraft] = useState("");
   const [postReactions, setPostReactions] = useState<Record<string, ChatReactionSummary>>({});
+  const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false);
+  const [mobileVisibleHeight, setMobileVisibleHeight] = useState<number | null>(null);
 
   useEffect(() => {
     loadCommunity();
@@ -174,6 +177,26 @@ export default function CommunityClient() {
     setPostPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [postFile]);
+
+  useEffect(() => {
+    if (!window.visualViewport) return;
+    const viewport = window.visualViewport;
+
+    const updateViewport = () => {
+      const layoutHeight = window.innerHeight;
+      const visibleHeight = viewport.height;
+      setMobileVisibleHeight(visibleHeight);
+      setMobileKeyboardOpen(visibleHeight < layoutHeight - 120);
+    };
+
+    updateViewport();
+    viewport.addEventListener("resize", updateViewport);
+    viewport.addEventListener("scroll", updateViewport);
+    return () => {
+      viewport.removeEventListener("resize", updateViewport);
+      viewport.removeEventListener("scroll", updateViewport);
+    };
+  }, []);
 
   function takeChatImage(file: File | null) {
     if (!file) return;
@@ -652,13 +675,32 @@ export default function CommunityClient() {
   }, [chatPosts]);
 
   useEffect(() => {
+    if (tab !== "chat" || !isMember) return;
+
     const hasNewMessages = chatPosts.length > previousChatCountRef.current;
+    const shouldScroll = !initialChatScrollRef.current || (hasNewMessages && shouldAutoScrollChatRef.current);
     previousChatCountRef.current = chatPosts.length;
-    if (!hasNewMessages || tab !== "chat" || !shouldAutoScrollChatRef.current) return;
-    const chatContainer = chatContainerRef.current;
-    if (!chatContainer) return;
-    chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "smooth" });
-  }, [chatPosts.length, tab]);
+
+    if (!shouldScroll) return;
+
+    const frame = window.requestAnimationFrame(() => {
+      const chatContainer = chatContainerRef.current;
+      if (!chatContainer) return;
+      chatContainer.scrollTo({
+        top: chatContainer.scrollHeight,
+        behavior: initialChatScrollRef.current ? "smooth" : "auto",
+      });
+      initialChatScrollRef.current = true;
+      shouldAutoScrollChatRef.current = true;
+    });
+
+    return () => window.cancelAnimationFrame(frame);
+  }, [chatPosts.length, tab, isMember]);
+
+  useEffect(() => {
+    initialChatScrollRef.current = false;
+    previousChatCountRef.current = 0;
+  }, [communityId]);
 
   if (loading) {
     return <BrandLoading label="Loading community..." />;
@@ -675,7 +717,7 @@ export default function CommunityClient() {
 
   return (
     <div className="max-w-4xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-6 lg:py-10 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-x-hidden">
-      <div className="cinema-card p-3 sm:p-6 mb-3 sm:mb-6">
+      <div className={`cinema-card p-3 sm:p-6 mb-3 sm:mb-6 ${mobileKeyboardOpen ? "hidden sm:block" : ""}`}>
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
           <div
@@ -751,7 +793,7 @@ export default function CommunityClient() {
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-1 sm:flex sm:gap-2 mb-3 sm:mb-6 border-b border-[var(--border)]">
+      <div className={`grid grid-cols-3 gap-1 sm:flex sm:gap-2 mb-3 sm:mb-6 border-b border-[var(--border)] ${mobileKeyboardOpen ? "hidden sm:grid" : ""}`}>
         {(["chat", "posts", "members"] as const).filter((t) => isMember || t === "members").map((t) => (
           <button
             key={t}
@@ -774,7 +816,10 @@ export default function CommunityClient() {
               shouldAutoScrollChatRef.current =
                 element.scrollHeight - element.scrollTop - element.clientHeight < 100;
             }}
-            className="cinema-card p-2 sm:p-4 mb-3 sm:mb-4 min-h-[280px] max-h-[calc(100dvh-19rem)] sm:min-h-[480px] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overflow-x-hidden overscroll-contain space-y-3 w-full"
+            className="cinema-card p-2 sm:p-4 mb-2 sm:mb-4 min-h-[180px] sm:min-h-[480px] max-h-[calc(100dvh-19rem)] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overflow-x-hidden overscroll-contain space-y-2 sm:space-y-3 w-full"
+            style={mobileKeyboardOpen && mobileVisibleHeight
+              ? { maxHeight: `${Math.max(180, mobileVisibleHeight - 260)}px`, minHeight: "180px" }
+              : undefined}
           >
             {chatPosts.length === 0 ? (
               <div className="relative text-center py-10 px-4">

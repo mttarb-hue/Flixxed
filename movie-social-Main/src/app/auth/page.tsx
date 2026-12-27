@@ -194,6 +194,7 @@ export default function AuthPage() {
               setError(profileError.message);
               setCaptchaReset((value) => value + 1);
             } else {
+              sessionStorage.setItem("flixxed_just_signed_up", "true");
               router.push("/");
               router.refresh();
             }

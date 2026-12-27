@@ -17,12 +17,18 @@ export default function Home() {
   const [recentWatches, setRecentWatches] = useState<any[]>([]);
   const [reviewedKeys, setReviewedKeys] = useState<Set<string>>(new Set());
   const [showAdd, setShowAdd] = useState(false);
+  const [justSignedUp, setJustSignedUp] = useState(false);
   const supabase = createClient();
 
   useEffect(() => {
     async function load() {
       const { data: { user } } = await supabase.auth.getUser();
       setUser(user);
+
+      if (sessionStorage.getItem("flixxed_just_signed_up") === "true") {
+        setJustSignedUp(true);
+        sessionStorage.removeItem("flixxed_just_signed_up");
+      }
 
       if (user) {
         const { data } = await supabase
@@ -99,7 +105,7 @@ export default function Home() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <h1 className="text-2xl sm:text-3xl font-bold mb-8">
-        Welcome back{user.user_metadata?.full_name ? `, ${user.user_metadata.full_name.split(" ")[0]}` : ""}
+        {justSignedUp ? "Hi" : "Welcome back"}{user.user_metadata?.full_name ? `, ${user.user_metadata.full_name.split(" ")[0]}` : ""}
       </h1>
 
       {/* Recently Watched */}
