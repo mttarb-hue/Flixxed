@@ -47,6 +47,102 @@ body {
   line-height: 1.6;
 }
 
+/* Fluid responsive foundation */
+html,
+body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+main,
+footer,
+header,
+section,
+article,
+nav {
+  max-width: 100%;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+button,
+input,
+textarea,
+select {
+  max-width: 100%;
+}
+
+button,
+[role="button"],
+a {
+  touch-action: manipulation;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+span,
+a,
+label {
+  overflow-wrap: anywhere;
+}
+
+.cinema-card,
+.cinema-input,
+.fixed,
+.absolute {
+  min-width: 0;
+}
+
+@media (max-width: 639.98px) {
+  body {
+    font-size: 15px;
+  }
+
+  .cinema-card {
+    border-radius: 7px;
+  }
+
+  .cinema-input {
+    padding: 0.6rem 0.75rem;
+  }
+
+  .btn-gold,
+  .btn-outline-gold {
+    min-height: 44px;
+    padding: 0.55rem 0.85rem;
+  }
+}
+
+@media (max-width: 479.98px) {
+  body {
+    font-size: 14px;
+  }
+
+  .cinema-card {
+    border-radius: 6px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .cinema-card {
+    max-height: calc(100dvh - 1.5rem);
+  }
+}
+
 /* Film Strip Decoration */
 .film-strip {
   background-image: 
@@ -465,5 +561,53 @@ a svg {
 @media (min-width: 768px) {
   .notif-trigger-fab {
     display: none;
+  }
+}
+
+@media (max-width: 767.98px) {
+  header .h-16 {
+    height: 58px;
+  }
+
+  header input {
+    font-size: 16px;
+  }
+
+  [class*="grid-cols-"] {
+    min-width: 0;
+  }
+
+  [class*="grid-cols-"][class*="sm:"] {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+
+  .fixed > [class*="cinema-card"],
+  [class*="fixed"] > [class*="cinema-card"] {
+    max-height: calc(100dvh - 2rem);
+  }
+
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  [class*="overflow-x-auto"] {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 359.98px) {
+  body {
+    font-size: 13px;
+  }
+
+  header .h-16 {
+    height: 54px;
+  }
+
+  .btn-gold,
+  .btn-outline-gold {
+    padding-inline: 0.65rem;
   }
 }

@@ -674,12 +674,12 @@ export default function CommunityClient() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-6 lg:py-10 pb-[max(1rem,env(safe-area-inset-bottom))]">
-      <div className="cinema-card p-4 sm:p-6 mb-4 sm:mb-6">
+    <div className="max-w-4xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-6 lg:py-10 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-x-hidden">
+      <div className="cinema-card p-3 sm:p-6 mb-3 sm:mb-6">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
           <div
-            className="w-16 h-16 rounded-xl bg-[var(--blue-mid)] border border-[var(--border-gold)] flex items-center justify-center text-2xl text-gold flex-shrink-0 overflow-hidden"
+            className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-[var(--blue-mid)] border border-[var(--border-gold)] flex items-center justify-center text-xl sm:text-2xl text-gold flex-shrink-0 overflow-hidden"
             style={community.avatar_url ? undefined : { background: "linear-gradient(135deg, #1a2740 0%, #2a3f5f 100%)" }}
           >
             {community.avatar_url ? (
@@ -751,12 +751,12 @@ export default function CommunityClient() {
         </div>
       </div>
 
-      <div className="flex gap-1 sm:gap-2 mb-4 sm:mb-6 border-b border-[var(--border)] overflow-x-auto">
+      <div className="grid grid-cols-3 gap-1 sm:flex sm:gap-2 mb-3 sm:mb-6 border-b border-[var(--border)]">
         {(["chat", "posts", "members"] as const).filter((t) => isMember || t === "members").map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-3 sm:px-4 py-2.5 text-sm capitalize border-b-2 -mb-px transition-colors whitespace-nowrap touch-manipulation shrink-0 ${
+            className={`px-1 sm:px-4 py-2.5 text-xs sm:text-sm capitalize border-b-2 -mb-px transition-colors whitespace-nowrap touch-manipulation text-center ${
               tab === t ? "border-[var(--gold)] text-gold" : "border-transparent text-[var(--text-secondary)]"
             }`}
           >
@@ -774,7 +774,7 @@ export default function CommunityClient() {
               shouldAutoScrollChatRef.current =
                 element.scrollHeight - element.scrollTop - element.clientHeight < 100;
             }}
-            className="cinema-card p-3 sm:p-4 mb-3 sm:mb-4 min-h-[min(420px,50dvh)] max-h-[min(720px,calc(100dvh-16rem))] sm:min-h-[480px] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overscroll-contain space-y-3"
+            className="cinema-card p-2 sm:p-4 mb-3 sm:mb-4 min-h-[280px] max-h-[calc(100dvh-19rem)] sm:min-h-[480px] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overflow-x-hidden overscroll-contain space-y-3 w-full"
           >
             {chatPosts.length === 0 ? (
               <div className="relative text-center py-10 px-4">
@@ -790,7 +790,7 @@ export default function CommunityClient() {
               chatPosts.map((msg) => {
                 const parent = msg.parent_id ? chatById[msg.parent_id] : null;
                 return (
-                  <div key={msg.id} className={`flex gap-2 sm:gap-3 ${msg.parent_id ? "ml-4 sm:ml-8" : ""}`}>
+                  <div key={msg.id} className={`flex w-full min-w-0 gap-2 sm:gap-3 ${msg.parent_id ? "ml-2 sm:ml-8" : ""}`}>
                     <Link href={profileHref({ id: msg.profiles?.id || msg.user_id, username: msg.profiles?.username })}>
                       <Avatar url={msg.profiles?.avatar_url} name={displayName(msg.profiles)} size={32} />
                     </Link>
@@ -829,9 +829,9 @@ export default function CommunityClient() {
                               </p>
                             )}
                             {editingChatId === msg.id ? (
-                              <div className="space-y-2 mt-1">
+                              <div className="space-y-2 mt-1 w-full max-w-full">
                                 <input
-                                  className="cinema-input text-sm"
+                                  className="cinema-input text-sm w-full min-w-0"
                                   value={editChatDraft}
                                   onChange={(e) => setEditChatDraft(e.target.value)}
                                   onKeyDown={(e) => {
@@ -860,7 +860,7 @@ export default function CommunityClient() {
                             ) : (
                               msg.body &&
                               msg.body !== "Photo" && (
-                                <p className="text-sm">
+                                <p className="text-sm break-words whitespace-pre-wrap max-w-full overflow-wrap-anywhere">
                                   {msg.body}
                                   {msg.edited_at && (
                                     <span className="text-[10px] text-[var(--text-muted)] ml-1">(edited)</span>
@@ -948,7 +948,7 @@ export default function CommunityClient() {
                   <button onClick={() => setChatFile(null)} className="text-xs text-red-400 hover:underline">Remove</button>
                 </div>
               )}
-              <div className="flex gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 sm:flex sm:gap-2">
                 <input
                   className="cinema-input flex-1 min-w-0 text-base sm:text-sm"
                   placeholder="Type a message..."
@@ -959,7 +959,7 @@ export default function CommunityClient() {
                 />
                 <button
                   onClick={() => chatFileRef.current?.click()}
-                  className="btn-outline-gold text-sm px-3 shrink-0 touch-manipulation min-h-[2.75rem] sm:min-h-0"
+                  className="btn-outline-gold text-sm px-2 shrink-0 touch-manipulation min-h-[2.75rem] sm:min-h-0"
                   aria-label="Add photo"
                   title="Add photo"
                 >
@@ -968,7 +968,7 @@ export default function CommunityClient() {
                 <button
                   onClick={() => void sendChat()}
                   disabled={sending}
-                  className="btn-gold shrink-0 px-4 touch-manipulation min-h-[2.75rem] sm:min-h-0"
+                  className="btn-gold shrink-0 px-2 sm:px-4 touch-manipulation min-h-[2.75rem] sm:min-h-0"
                 >
                   Send
                 </button>
@@ -1054,7 +1054,7 @@ export default function CommunityClient() {
               <p className="text-[var(--text-muted)] text-sm text-center py-10">No posts yet.</p>
             ) : (
               regularPosts.map((post) => (
-                <div key={post.id} className="cinema-card p-3 sm:p-4">
+                <div key={post.id} className="cinema-card p-3 sm:p-4 w-full min-w-0 overflow-hidden">
                   {post.user_id !== currentUser?.id && currentUser ? (
                     <ChatReactions
                       placement="community"
@@ -1067,7 +1067,7 @@ export default function CommunityClient() {
                         <span className="text-xs text-[var(--text-muted)]">{formatStamp(post.created_at)}</span>
                       </div>
                       {post.body?.trim() && post.body.trim() !== post.attachment_name && (
-                        <p className="text-sm whitespace-pre-wrap">{post.body}</p>
+                        <p className="text-sm whitespace-pre-wrap break-words overflow-wrap-anywhere max-w-full">{post.body}</p>
                       )}
                       {post.attachment_url && post.attachment_kind === "image" && (
                         <img src={post.attachment_url} alt="" className="mt-3 max-h-56 sm:max-h-72 rounded-lg w-full max-w-full object-contain" />
@@ -1101,7 +1101,7 @@ export default function CommunityClient() {
                         <span className="text-xs text-[var(--text-muted)]">{formatStamp(post.created_at)}</span>
                       </div>
                       {post.body?.trim() && post.body.trim() !== post.attachment_name && (
-                        <p className="text-sm whitespace-pre-wrap">{post.body}</p>
+                        <p className="text-sm whitespace-pre-wrap break-words overflow-wrap-anywhere max-w-full">{post.body}</p>
                       )}
                       {post.attachment_url && post.attachment_kind === "image" && (
                         <img src={post.attachment_url} alt="" className="mt-3 max-h-56 sm:max-h-72 rounded-lg w-full max-w-full object-contain" />

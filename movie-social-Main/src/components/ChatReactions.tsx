@@ -75,7 +75,7 @@ export default function ChatReactions({
 
   const picker = open && !disabled && (
     <div
-      className={`absolute z-30 flex gap-0.5 p-1 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] shadow-lg right-0 max-w-[calc(100vw-1.5rem)] ${
+      className={`absolute z-30 grid grid-cols-5 gap-0.5 p-1 rounded-lg border border-[var(--border)] bg-[var(--bg-card)] shadow-lg right-0 w-[calc(100vw-2rem)] max-w-[11rem] ${
         pickerAbove ? "bottom-full mb-1" : "top-7"
       }`}
     >
