@@ -695,23 +695,29 @@ export default function CommunityClient() {
 
     if (!shouldScroll) return;
 
+    let retryTimer = 0;
     let secondFrame = 0;
     const firstFrame = window.requestAnimationFrame(() => {
       secondFrame = window.requestAnimationFrame(() => {
         const chatContainer = chatContainerRef.current;
         if (!chatContainer) return;
-        chatContainer.scrollTo({
-          top: chatContainer.scrollHeight,
-          behavior: "auto",
-        });
+        chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "auto" });
         initialChatScrollRef.current = true;
         shouldAutoScrollChatRef.current = true;
+
+        retryTimer = window.setTimeout(() => {
+          const latestContainer = chatContainerRef.current;
+          if (latestContainer) {
+            latestContainer.scrollTo({ top: latestContainer.scrollHeight, behavior: "auto" });
+          }
+        }, 120);
       });
     });
 
     return () => {
       window.cancelAnimationFrame(firstFrame);
       if (secondFrame) window.cancelAnimationFrame(secondFrame);
+      if (retryTimer) window.clearTimeout(retryTimer);
     };
   }, [chatPosts.length, tab, isMember]);
 
