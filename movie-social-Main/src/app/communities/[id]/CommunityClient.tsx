@@ -861,9 +861,6 @@ export default function CommunityClient() {
                 element.scrollHeight - element.scrollTop - element.clientHeight < 100;
             }}
             className="cinema-card p-2 sm:p-4 mb-2 sm:mb-4 min-h-[180px] sm:min-h-[480px] max-h-[calc(100dvh-19rem)] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overflow-x-hidden overscroll-contain space-y-2 sm:space-y-3 w-full"
-            style={mobileKeyboardOpen && mobileVisibleHeight
-              ? { maxHeight: `${Math.max(180, mobileVisibleHeight - 260)}px`, minHeight: "180px" }
-              : undefined}
           >
             {chatPosts.length === 0 ? (
               <div className="relative text-center py-10 px-4">
@@ -1054,6 +1051,16 @@ export default function CommunityClient() {
                   }}
                   onBlur={() => {
                     chatFocusScrollYRef.current = null;
+                    setMobileKeyboardOpen(false);
+                    window.setTimeout(() => {
+                      setMobileKeyboardOpen(false);
+                      window.requestAnimationFrame(() => {
+                        const chatContainer = chatContainerRef.current;
+                        if (chatContainer) {
+                          chatContainer.scrollTop = chatContainer.scrollHeight;
+                        }
+                      });
+                    }, 180);
                   }}
                   onKeyDown={(e) => e.key === "Enter" && void sendChat()}
                   onPaste={handleChatPaste}
