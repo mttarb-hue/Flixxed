@@ -76,12 +76,9 @@ create policy "chat_reactions_insert" on public.chat_reactions
         and exists (
           select 1
           from public.community_posts p
-          join public.community_members m
-            on m.community_id = p.community_id
-           and m.user_id = auth.uid()
-           and m.status = 'active'
           where p.id = chat_reactions.community_post_id
             and p.user_id <> auth.uid()
+            and public.is_community_member(p.community_id)
         )
       )
     )

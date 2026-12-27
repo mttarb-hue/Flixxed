@@ -148,12 +148,12 @@ export default function CommunityClient() {
   }, [communityId]);
 
   useEffect(() => {
-    if (!communityId) return;
+    if (!communityId || !isMember) return;
     const timer = window.setInterval(() => {
       void loadPosts();
     }, 4000);
     return () => window.clearInterval(timer);
-  }, [communityId]);
+  }, [communityId, isMember]);
 
   useEffect(() => {
     if (!chatFile || !chatFile.type.startsWith("image/")) {
@@ -200,7 +200,12 @@ export default function CommunityClient() {
     }
   }
 
-  async function loadPosts() {
+  async function loadPosts(memberOverride?: boolean) {
+    if (!(memberOverride ?? isMember)) {
+      setPosts([]);
+      setPostReactions({});
+      return;
+    }
     const { data: postData, error } = await supabase
       .from("community_posts")
       .select("*, profiles:user_id(id, username, display_name, avatar_url)")
@@ -285,12 +290,20 @@ export default function CommunityClient() {
     }
     setMembers(activeMembers);
 
+    let memberCanView = false;
     if (user) {
       const myMembership = allMembers.find((m: any) => m.user_id === user.id);
       const creator = user.id === comm.created_by;
-      setIsMember(creator || myMembership?.status === "active");
+      memberCanView = creator || myMembership?.status === "active";
+      setIsMember(memberCanView);
       setIsPending(myMembership?.status === "pending");
       setIsAdmin(creator || myMembership?.role === "owner" || myMembership?.role === "mod");
+
+      if (!memberCanView) {
+        setPosts([]);
+        setPostReactions({});
+        setTab("members");
+      }
 
       const { data: request } = await supabase
         .from("community_admin_requests")
@@ -311,7 +324,7 @@ export default function CommunityClient() {
     });
     setAdminRequests(requestMap);
 
-    await loadPosts();
+    await loadPosts(memberCanView);
     setLoading(false);
   }
 
@@ -739,7 +752,7 @@ export default function CommunityClient() {
       </div>
 
       <div className="flex gap-1 sm:gap-2 mb-4 sm:mb-6 border-b border-[var(--border)] overflow-x-auto">
-        {(["chat", "posts", "members"] as const).map((t) => (
+        {(["chat", "posts", "members"] as const).filter((t) => isMember || t === "members").map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -752,7 +765,7 @@ export default function CommunityClient() {
         ))}
       </div>
 
-      {tab === "chat" && (
+      {tab === "chat" && isMember && (
         <div>
           <div
             ref={chatContainerRef}
@@ -974,7 +987,7 @@ export default function CommunityClient() {
         </div>
       )}
 
-      {tab === "posts" && (
+      {tab === "posts" && isMember && (
         <div>
           {isAdmin && (
             <div className="cinema-card p-4 mb-4">
