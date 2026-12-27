@@ -52,7 +52,15 @@ create policy "members_select" on public.community_members
     auth.uid() = user_id
     or public.is_community_admin(community_id)
     or public.is_community_member(community_id)
+    or exists (
+      select 1
+      from public.communities c
+      where c.id = community_members.community_id
+        and coalesce(c.is_public, false) = true
+    )
   );
+
+-- Public community members are visible to everyone; private community members remain restricted.
 
 -- Posts and live-chat messages are private to joined members.
 drop policy if exists "posts_select" on public.community_posts;

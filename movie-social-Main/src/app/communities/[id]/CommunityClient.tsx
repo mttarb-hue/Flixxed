@@ -802,7 +802,7 @@ export default function CommunityClient() {
             )}
             <div className="flex items-center gap-4 text-sm flex-wrap">
               <button onClick={() => setTab("members")} className="text-[var(--text-muted)] hover:text-gold">
-                {members.length} members
+                {members.length} {members.length === 1 ? "MEMBER" : "MEMBERS"}
               </button>
               {!isMember && !isPending && currentUser && community.is_public && (
                 <button onClick={() => void joinCommunity()} className="btn-gold text-sm">
