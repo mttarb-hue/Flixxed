@@ -106,6 +106,8 @@ export default function CommunityClient() {
   const supabase = createClient();
   const communityId = params.id as string;
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const chatInputRef = useRef<HTMLInputElement>(null);
+  const chatFocusScrollYRef = useRef<number | null>(null);
   const shouldAutoScrollChatRef = useRef(true);
   const previousChatCountRef = useRef(0);
   const initialChatScrollRef = useRef(false);
@@ -185,8 +187,16 @@ export default function CommunityClient() {
     const updateViewport = () => {
       const layoutHeight = window.innerHeight;
       const visibleHeight = viewport.height;
+      const keyboardOpen = visibleHeight < layoutHeight - 120;
       setMobileVisibleHeight(visibleHeight);
-      setMobileKeyboardOpen(visibleHeight < layoutHeight - 120);
+      setMobileKeyboardOpen(keyboardOpen);
+
+      if (keyboardOpen && chatFocusScrollYRef.current !== null) {
+        const savedScrollY = chatFocusScrollYRef.current;
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: savedScrollY, behavior: "auto" });
+        });
+      }
 
       if (shouldAutoScrollChatRef.current) {
         window.requestAnimationFrame(() => {
@@ -740,7 +750,7 @@ export default function CommunityClient() {
 
   return (
     <div className="max-w-4xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-6 lg:py-10 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-x-hidden">
-      <div className={`cinema-card p-3 sm:p-6 mb-3 sm:mb-6 ${mobileKeyboardOpen ? "hidden sm:block" : ""}`}>
+      <div className="cinema-card p-3 sm:p-6 mb-3 sm:mb-6">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
           <div
@@ -816,7 +826,7 @@ export default function CommunityClient() {
         </div>
       </div>
 
-      <div className={`grid grid-cols-3 gap-1 sm:flex sm:gap-2 mb-3 sm:mb-6 border-b border-[var(--border)] ${mobileKeyboardOpen ? "hidden sm:grid" : ""}`}>
+      <div className={`grid grid-cols-3 gap-1 sm:flex sm:gap-2 mb-3 sm:mb-6 border-b border-[var(--border)]`}>
         {(["chat", "posts", "members"] as const).filter((t) => isMember || t === "members").map((t) => (
           <button
             key={t}
@@ -1016,12 +1026,30 @@ export default function CommunityClient() {
                   <button onClick={() => setChatFile(null)} className="text-xs text-red-400 hover:underline">Remove</button>
                 </div>
               )}
-              <div className="grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 sm:flex sm:gap-2">
+              <div className="sticky bottom-0 z-20 grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 bg-[var(--bg-primary)] py-1 sm:static sm:flex sm:gap-2">
                 <input
                   className="cinema-input flex-1 min-w-0 text-base sm:text-sm"
                   placeholder="Type a message..."
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
+                  onFocus={() => {
+                    chatFocusScrollYRef.current = window.scrollY;
+                    shouldAutoScrollChatRef.current = true;
+                  }}
+                  onBlur={() => {
+                    const savedScrollY = chatFocusScrollYRef.current;
+                    window.setTimeout(() => {
+                      window.requestAnimationFrame(() => {
+                        if (savedScrollY !== null) {
+                          window.scrollTo({ top: savedScrollY, behavior: "auto" });
+                        }
+                        const chatContainer = chatContainerRef.current;
+                        if (chatContainer) {
+                          chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "auto" });
+                        }
+                      });
+                    }, 120);
+                  }}
                   onKeyDown={(e) => e.key === "Enter" && void sendChat()}
                   onPaste={handleChatPaste}
                 />
