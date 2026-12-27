@@ -611,3 +611,12 @@ a svg {
     padding-inline: 0.65rem;
   }
 }
+
+@media (max-width: 767.98px) {
+  input,
+  textarea,
+  select,
+  .cinema-input {
+    font-size: 16px !important;
+  }
+}

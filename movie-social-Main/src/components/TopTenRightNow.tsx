@@ -40,7 +40,7 @@ export default function TopTenRightNow() {
         <span className="w-1 h-5 bg-[var(--gold)] rounded-full shrink-0" />
         Top Ten movies &amp; shows right now
       </h2>
-      <div className="grid grid-cols-2 gap-2 max-w-[22rem] mx-auto sm:max-w-none sm:mx-0 sm:grid-cols-5 sm:gap-4">
+      <div className="grid grid-cols-2 gap-2 w-full max-w-[19.5rem] mx-auto sm:max-w-none sm:mx-0 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 sm:gap-3 lg:gap-4">
         {topTen.map((item, index) => {
           const mediaType = item.media_type === "tv" ? "tv" : "movie";
           const name = item.title || item.name;
@@ -59,7 +59,7 @@ export default function TopTenRightNow() {
                     {name || "No poster"}
                   </div>
                 )}
-                <span className="absolute top-2 left-2 w-7 h-7 rounded-full bg-black/75 border border-[var(--border-gold)] text-gold text-xs font-bold flex items-center justify-center">
+                <span className="absolute top-1.5 left-1.5 w-6 h-6 sm:top-2 sm:left-2 sm:w-7 sm:h-7 rounded-full bg-black/75 border border-[var(--border-gold)] text-gold text-[10px] sm:text-xs font-bold flex items-center justify-center">
                   {index + 1}
                 </span>
               </div>

@@ -187,6 +187,14 @@ export default function CommunityClient() {
       const visibleHeight = viewport.height;
       setMobileVisibleHeight(visibleHeight);
       setMobileKeyboardOpen(visibleHeight < layoutHeight - 120);
+
+      if (shouldAutoScrollChatRef.current) {
+        window.requestAnimationFrame(() => {
+          const chatContainer = chatContainerRef.current;
+          if (!chatContainer) return;
+          chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "auto" });
+        });
+      }
     };
 
     updateViewport();
@@ -411,6 +419,7 @@ export default function CommunityClient() {
 
   async function sendChat() {
     if ((!newMessage.trim() && !chatFile) || !currentUser || !isMember || sending) return;
+    shouldAutoScrollChatRef.current = true;
     setSending(true);
     setActionError("");
     try {
@@ -683,24 +692,38 @@ export default function CommunityClient() {
 
     if (!shouldScroll) return;
 
-    const frame = window.requestAnimationFrame(() => {
-      const chatContainer = chatContainerRef.current;
-      if (!chatContainer) return;
-      chatContainer.scrollTo({
-        top: chatContainer.scrollHeight,
-        behavior: initialChatScrollRef.current ? "smooth" : "auto",
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        const chatContainer = chatContainerRef.current;
+        if (!chatContainer) return;
+        chatContainer.scrollTo({
+          top: chatContainer.scrollHeight,
+          behavior: "auto",
+        });
+        initialChatScrollRef.current = true;
+        shouldAutoScrollChatRef.current = true;
       });
-      initialChatScrollRef.current = true;
-      shouldAutoScrollChatRef.current = true;
     });
 
-    return () => window.cancelAnimationFrame(frame);
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      if (secondFrame) window.cancelAnimationFrame(secondFrame);
+    };
   }, [chatPosts.length, tab, isMember]);
 
   useEffect(() => {
     initialChatScrollRef.current = false;
     previousChatCountRef.current = 0;
+    shouldAutoScrollChatRef.current = true;
   }, [communityId]);
+
+  useEffect(() => {
+    if (tab === "chat") {
+      initialChatScrollRef.current = false;
+      shouldAutoScrollChatRef.current = true;
+    }
+  }, [tab]);
 
   if (loading) {
     return <BrandLoading label="Loading community..." />;
