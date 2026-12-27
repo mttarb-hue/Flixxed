@@ -191,14 +191,7 @@ export default function CommunityClient() {
       setMobileVisibleHeight(visibleHeight);
       setMobileKeyboardOpen(keyboardOpen);
 
-      if (keyboardOpen && chatFocusScrollYRef.current !== null) {
-        const savedScrollY = chatFocusScrollYRef.current;
-        window.requestAnimationFrame(() => {
-          window.scrollTo({ top: savedScrollY, behavior: "auto" });
-        });
-      }
-
-      if (shouldAutoScrollChatRef.current) {
+      if (keyboardOpen && shouldAutoScrollChatRef.current) {
         window.requestAnimationFrame(() => {
           const chatContainer = chatContainerRef.current;
           if (!chatContainer) return;
@@ -1043,10 +1036,7 @@ export default function CommunityClient() {
                         if (savedScrollY !== null) {
                           window.scrollTo({ top: savedScrollY, behavior: "auto" });
                         }
-                        const chatContainer = chatContainerRef.current;
-                        if (chatContainer) {
-                          chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "auto" });
-                        }
+                        chatFocusScrollYRef.current = null;
                       });
                     }, 120);
                   }}
