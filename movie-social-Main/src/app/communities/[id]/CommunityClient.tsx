@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -111,6 +111,7 @@ export default function CommunityClient() {
   const shouldAutoScrollChatRef = useRef(true);
   const previousChatCountRef = useRef(0);
   const initialChatScrollRef = useRef(false);
+  const previousChatTabRef = useRef<"chat" | "posts" | "members" | null>(null);
   const chatFileRef = useRef<HTMLInputElement>(null);
   const postFileRef = useRef<HTMLInputElement>(null);
   const postPhotoRef = useRef<HTMLInputElement>(null);
@@ -686,48 +687,59 @@ export default function CommunityClient() {
     return map;
   }, [chatPosts]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (tab !== "chat" || !isMember) return;
 
     const hasNewMessages = chatPosts.length > previousChatCountRef.current;
-    const shouldScroll = !initialChatScrollRef.current || (hasNewMessages && shouldAutoScrollChatRef.current);
+    const openedChat = previousChatTabRef.current !== "chat";
+    previousChatTabRef.current = tab;
+    const shouldScroll = openedChat || !initialChatScrollRef.current || (hasNewMessages && shouldAutoScrollChatRef.current);
     previousChatCountRef.current = chatPosts.length;
 
     if (!shouldScroll) return;
 
-    let retryTimer = 0;
-    let secondFrame = 0;
-    const firstFrame = window.requestAnimationFrame(() => {
-      secondFrame = window.requestAnimationFrame(() => {
-        const chatContainer = chatContainerRef.current;
-        if (!chatContainer) return;
-        chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "auto" });
-        initialChatScrollRef.current = true;
-        shouldAutoScrollChatRef.current = true;
+    const scrollToLatest = () => {
+      const chatContainer = chatContainerRef.current;
+      if (!chatContainer) return;
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+      initialChatScrollRef.current = true;
+      shouldAutoScrollChatRef.current = true;
+    };
 
-        retryTimer = window.setTimeout(() => {
-          const latestContainer = chatContainerRef.current;
-          if (latestContainer) {
-            latestContainer.scrollTo({ top: latestContainer.scrollHeight, behavior: "auto" });
+    scrollToLatest();
+
+    const timers = [
+      window.setTimeout(scrollToLatest, 0),
+      window.setTimeout(scrollToLatest, 80),
+      window.setTimeout(scrollToLatest, 250),
+    ];
+
+    const chatContainer = chatContainerRef.current;
+    const observer = chatContainer
+      ? new MutationObserver(() => {
+          if (!initialChatScrollRef.current || shouldAutoScrollChatRef.current) {
+            scrollToLatest();
           }
-        }, 120);
-      });
-    });
+        })
+      : null;
+
+    if (chatContainer && observer) {
+      observer.observe(chatContainer, { childList: true, subtree: true, attributes: true, characterData: true });
+    }
 
     return () => {
-      window.cancelAnimationFrame(firstFrame);
-      if (secondFrame) window.cancelAnimationFrame(secondFrame);
-      if (retryTimer) window.clearTimeout(retryTimer);
+      timers.forEach((timer) => window.clearTimeout(timer));
+      observer?.disconnect();
     };
-  }, [chatPosts.length, tab, isMember]);
+  }, [chatPosts.length, tab, isMember, communityId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     initialChatScrollRef.current = false;
     previousChatCountRef.current = 0;
     shouldAutoScrollChatRef.current = true;
   }, [communityId]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (tab === "chat") {
       initialChatScrollRef.current = false;
       shouldAutoScrollChatRef.current = true;
@@ -1032,19 +1044,16 @@ export default function CommunityClient() {
                   value={newMessage}
                   onChange={(e) => setNewMessage(e.target.value)}
                   onFocus={() => {
-                    chatFocusScrollYRef.current = window.scrollY;
                     shouldAutoScrollChatRef.current = true;
+                    window.requestAnimationFrame(() => {
+                      const chatContainer = chatContainerRef.current;
+                      if (chatContainer) {
+                        chatContainer.scrollTop = chatContainer.scrollHeight;
+                      }
+                    });
                   }}
                   onBlur={() => {
-                    const savedScrollY = chatFocusScrollYRef.current;
-                    window.setTimeout(() => {
-                      window.requestAnimationFrame(() => {
-                        if (savedScrollY !== null) {
-                          window.scrollTo({ top: savedScrollY, behavior: "auto" });
-                        }
-                        chatFocusScrollYRef.current = null;
-                      });
-                    }, 120);
+                    chatFocusScrollYRef.current = null;
                   }}
                   onKeyDown={(e) => e.key === "Enter" && void sendChat()}
                   onPaste={handleChatPaste}
@@ -1220,7 +1229,7 @@ export default function CommunityClient() {
                   )}
                 </div>
               ))
-            )}
+            }
           </div>
         </div>
       )}
