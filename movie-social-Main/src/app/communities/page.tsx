@@ -361,7 +361,9 @@ export default function CommunitiesPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-10">
-      <div className="cinema-card p-0 mb-6 overflow-hidden">
+      <div
+        className={`cinema-card p-0 overflow-hidden ${signedIn ? "mb-2 sm:mb-3" : "mb-6"}`}
+      >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 sm:px-6 pt-4 sm:pt-6">
           <FlixxedLogo variant="sm" />
           <div className="flex gap-2 shrink-0">
@@ -374,25 +376,24 @@ export default function CommunitiesPage() {
           </div>
         </div>
         <div className="px-4 sm:px-6 py-4 sm:py-5 border-t border-[var(--border)]">
-          <div className="flex items-center gap-3 sm:gap-6 min-h-[2.25rem] sm:min-h-[2.75rem] mb-3 sm:mb-4">
-            <h1 className="text-2xl sm:text-3xl font-bold shrink-0">Communities</h1>
-            {signedIn ? (
-              <button
-                type="button"
-                onClick={() => setViewMyCommunitiesOnly((on) => !on)}
-                className="flex-1 text-center text-base sm:text-lg text-gold hover:underline font-medium leading-snug px-1"
-              >
-                {viewMyCommunitiesOnly ? "View all communities" : "View my communities"}
-              </button>
-            ) : (
-              <span className="flex-1" aria-hidden />
-            )}
-          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold mb-1">Communities</h1>
           <p className="text-sm sm:text-base text-[var(--text-secondary)]">
             Public or private groups for discussion
           </p>
         </div>
       </div>
+
+      {signedIn && (
+        <div className="flex justify-center items-center py-4 sm:py-6 px-2">
+          <button
+            type="button"
+            onClick={() => setViewMyCommunitiesOnly((on) => !on)}
+            className="text-base sm:text-lg text-gold hover:underline font-medium leading-snug text-center"
+          >
+            {viewMyCommunitiesOnly ? "View all communities" : "View my communities"}
+          </button>
+        </div>
+      )}
 
       {showJoin && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
@@ -597,7 +598,7 @@ export default function CommunitiesPage() {
         />
       )}
 
-      <div className="space-y-4">
+      <div className={`space-y-4 ${signedIn ? "mt-1 sm:mt-2" : ""}`}>
         {listLoading ? (
           <BrandLoading label="Loading communities..." />
         ) : listError ? (
