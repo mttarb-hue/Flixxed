@@ -384,11 +384,11 @@ export default function CommunitiesPage() {
       </div>
 
       {signedIn && (
-        <div className="flex justify-center items-center py-4 sm:py-6 px-2">
+        <div className="flex justify-start items-center py-4 sm:py-6 px-3 sm:px-4">
           <button
             type="button"
             onClick={() => setViewMyCommunitiesOnly((on) => !on)}
-            className="text-base sm:text-lg text-gold hover:underline font-medium leading-snug text-center"
+            className="text-base sm:text-lg text-gold hover:underline font-medium leading-snug text-left"
           >
             {viewMyCommunitiesOnly ? "View all communities" : "View my communities"}
           </button>
