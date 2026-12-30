@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { posterUrl } from "@/lib/tmdb";
+import { formatPostedAt } from "@/lib/formatPostedAt";
 
 export const COLLECTION_POSTER_PREVIEW_LIMIT = 5;
 
@@ -12,6 +13,7 @@ export type CollectionPosterItem = {
   media_type: string;
   poster_path?: string | null;
   title?: string | null;
+  created_at?: string | null;
 };
 
 interface CollectionPosterSectionProps {
@@ -21,6 +23,8 @@ interface CollectionPosterSectionProps {
   headerAction?: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
+  /** Show plain date/time under each poster (profile logged items). */
+  showLoggedDate?: boolean;
 }
 
 export default function CollectionPosterSection({
@@ -30,6 +34,7 @@ export default function CollectionPosterSection({
   headerAction,
   footer,
   className = "mb-10",
+  showLoggedDate = false,
 }: CollectionPosterSectionProps) {
   const [expanded, setExpanded] = useState(false);
   const needsCollapse = items.length > COLLECTION_POSTER_PREVIEW_LIMIT;
@@ -61,28 +66,35 @@ export default function CollectionPosterSection({
         <p className="text-[var(--text-muted)] text-sm">{emptyMessage}</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-          {visible.map((item) => (
-            <Link
-              key={item.id}
-              href={`/title/${item.media_type}/${item.tmdb_id}`}
-              className="cinema-card poster-hover overflow-hidden"
-              title={item.title || undefined}
-            >
-              <div className="aspect-[2/3] bg-[var(--bg-elevated)] relative">
-                {item.poster_path ? (
-                  <img
-                    src={posterUrl(item.poster_path, "w342") || ""}
-                    alt={item.title || ""}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-xs text-[var(--text-muted)] px-2 text-center">
-                    {item.title || "No poster"}
+          {visible.map((item) => {
+            const loggedStamp = showLoggedDate ? formatPostedAt(item.created_at) : "";
+            return (
+              <div key={item.id} className="flex flex-col min-w-0">
+                <Link
+                  href={`/title/${item.media_type}/${item.tmdb_id}`}
+                  className="cinema-card poster-hover overflow-hidden"
+                  title={item.title || undefined}
+                >
+                  <div className="aspect-[2/3] bg-[var(--bg-elevated)] relative">
+                    {item.poster_path ? (
+                      <img
+                        src={posterUrl(item.poster_path, "w342") || ""}
+                        alt={item.title || ""}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-[var(--text-muted)] px-2 text-center">
+                        {item.title || "No poster"}
+                      </div>
+                    )}
                   </div>
-                )}
+                </Link>
+                {loggedStamp ? (
+                  <p className="mt-2 text-[11px] leading-snug text-[var(--text-muted)]">{loggedStamp}</p>
+                ) : null}
               </div>
-            </Link>
-          ))}
+            );
+          })}
         </div>
       )}
 

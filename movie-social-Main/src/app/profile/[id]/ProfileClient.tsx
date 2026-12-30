@@ -17,6 +17,7 @@ import EditCollectionModal from "@/components/EditCollectionModal";
 import EditRecentWatchesModal from "@/components/EditRecentWatchesModal";
 import NewCollectionModal from "@/components/NewCollectionModal";
 import CollectionPosterSection from "@/components/CollectionPosterSection";
+import { formatPostedAt } from "@/lib/formatPostedAt";
 import FollowButton from "@/components/FollowButton";
 import AvatarCropModal from "@/components/AvatarCropModal";
 import { getFollowRelation, type FollowRelation } from "@/lib/follows";
@@ -994,6 +995,7 @@ export default function ProfileClient() {
             </section>
           ) : (
             <CollectionPosterSection
+              showLoggedDate
               title={
                 <>
                   Favourite Watches
@@ -1041,6 +1043,7 @@ export default function ProfileClient() {
 
           {likesCollection && (
             <CollectionPosterSection
+              showLoggedDate
               title="Likes"
               items={collectionItems[likesCollection.id] || []}
               emptyMessage="Nothing liked yet."
@@ -1050,6 +1053,7 @@ export default function ProfileClient() {
           {customCollections.map((collection) => (
             <CollectionPosterSection
               key={collection.id}
+              showLoggedDate
               title={
                 <>
                   {collection.name}
@@ -1090,6 +1094,7 @@ export default function ProfileClient() {
           ) : (
             <CollectionPosterSection
               className="mb-0"
+              showLoggedDate
               title={
                 <>
                   Recent Watches
@@ -1410,33 +1415,42 @@ export default function ProfileClient() {
                         <span className="text-xs font-normal text-[var(--text-muted)]">({items.length})</span>
                       </h4>
                       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
-                        {items.map((item) => (
-                          <Link
-                            key={`${group.id}-${item.id}`}
-                            href={`/title/${item.media_type}/${item.tmdb_id}`}
-                            onClick={() => setShowLoggedModal(false)}
-                            className="cinema-card overflow-hidden hover:border-[var(--border-gold)] transition-colors"
-                            title={item.title || undefined}
-                          >
-                            <div className="aspect-[2/3] bg-[var(--bg-elevated)]">
-                              {item.poster_path ? (
-                                <img
-                                  src={posterUrl(item.poster_path, "w342") || ""}
-                                  alt={item.title || ""}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-xs text-[var(--text-muted)] text-center px-2">
-                                  {item.title || "No poster"}
+                        {items.map((item) => {
+                          const loggedStamp = formatPostedAt(item.created_at);
+                          return (
+                            <div key={`${group.id}-${item.id}`} className="flex flex-col min-w-0">
+                              <Link
+                                href={`/title/${item.media_type}/${item.tmdb_id}`}
+                                onClick={() => setShowLoggedModal(false)}
+                                className="cinema-card overflow-hidden hover:border-[var(--border-gold)] transition-colors"
+                                title={item.title || undefined}
+                              >
+                                <div className="aspect-[2/3] bg-[var(--bg-elevated)]">
+                                  {item.poster_path ? (
+                                    <img
+                                      src={posterUrl(item.poster_path, "w342") || ""}
+                                      alt={item.title || ""}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center text-xs text-[var(--text-muted)] text-center px-2">
+                                      {item.title || "No poster"}
+                                    </div>
+                                  )}
                                 </div>
-                              )}
+                                <div className="p-2">
+                                  <p className="text-xs font-medium line-clamp-2">{item.title || "Untitled"}</p>
+                                  <p className="text-[10px] text-[var(--text-muted)] capitalize">{item.media_type}</p>
+                                </div>
+                              </Link>
+                              {loggedStamp ? (
+                                <p className="mt-1.5 text-[11px] leading-snug text-[var(--text-muted)]">
+                                  {loggedStamp}
+                                </p>
+                              ) : null}
                             </div>
-                            <div className="p-2">
-                              <p className="text-xs font-medium line-clamp-2">{item.title || "Untitled"}</p>
-                              <p className="text-[10px] text-[var(--text-muted)] capitalize">{item.media_type}</p>
-                            </div>
-                          </Link>
-                        ))}
+                          );
+                        })}
                       </div>
                     </section>
                   );
