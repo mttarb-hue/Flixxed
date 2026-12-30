@@ -374,16 +374,20 @@ export default function CommunitiesPage() {
           </div>
         </div>
         <div className="px-4 sm:px-6 py-4 sm:py-5 border-t border-[var(--border)]">
-          <h1 className="text-2xl sm:text-3xl font-bold mb-1">Communities</h1>
-          {signedIn && (
-            <button
-              type="button"
-              onClick={() => setViewMyCommunitiesOnly((on) => !on)}
-              className="text-sm text-gold hover:underline mb-1 text-left"
-            >
-              {viewMyCommunitiesOnly ? "View all communities" : "View my communities"}
-            </button>
-          )}
+          <div className="flex items-center gap-3 sm:gap-6 min-h-[2.25rem] sm:min-h-[2.75rem] mb-3 sm:mb-4">
+            <h1 className="text-2xl sm:text-3xl font-bold shrink-0">Communities</h1>
+            {signedIn ? (
+              <button
+                type="button"
+                onClick={() => setViewMyCommunitiesOnly((on) => !on)}
+                className="flex-1 text-center text-base sm:text-lg text-gold hover:underline font-medium leading-snug px-1"
+              >
+                {viewMyCommunitiesOnly ? "View all communities" : "View my communities"}
+              </button>
+            ) : (
+              <span className="flex-1" aria-hidden />
+            )}
+          </div>
           <p className="text-sm sm:text-base text-[var(--text-secondary)]">
             Public or private groups for discussion
           </p>
