@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -108,15 +108,24 @@ export default function CommunityClient() {
   const supabase = createClient();
   const communityId = params.id as string;
   const chatContainerRef = useRef<HTMLDivElement>(null);
+  const chatEndRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const chatFocusScrollYRef = useRef<number | null>(null);
   const shouldAutoScrollChatRef = useRef(true);
   const previousChatCountRef = useRef(0);
-  const initialChatScrollRef = useRef(false);
+  const forceScrollChatRef = useRef(true);
   const previousChatTabRef = useRef<"chat" | "posts" | "members" | null>(null);
   const chatFileRef = useRef<HTMLInputElement>(null);
   const postFileRef = useRef<HTMLInputElement>(null);
   const postPhotoRef = useRef<HTMLInputElement>(null);
+
+  const scrollChatToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
+    const chatContainer = chatContainerRef.current;
+    if (chatContainer) {
+      chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior });
+    }
+    chatEndRef.current?.scrollIntoView({ block: "end", behavior });
+  }, []);
 
   const [community, setCommunity] = useState<any>(null);
   const [members, setMembers] = useState<any[]>([]);
@@ -196,11 +205,7 @@ export default function CommunityClient() {
       setMobileKeyboardOpen(keyboardOpen);
 
       if (keyboardOpen && shouldAutoScrollChatRef.current) {
-        window.requestAnimationFrame(() => {
-          const chatContainer = chatContainerRef.current;
-          if (!chatContainer) return;
-          chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior: "auto" });
-        });
+        window.requestAnimationFrame(() => scrollChatToBottom("auto"));
       }
     };
 
@@ -211,7 +216,7 @@ export default function CommunityClient() {
       viewport.removeEventListener("resize", updateViewport);
       viewport.removeEventListener("scroll", updateViewport);
     };
-  }, []);
+  }, [scrollChatToBottom]);
 
   function takeChatImage(file: File | null) {
     if (!file) return;
@@ -701,6 +706,8 @@ export default function CommunityClient() {
     () => posts.filter((p) => p.title === "chat"),
     [posts]
   );
+  const lastChatMessageId = chatPosts[chatPosts.length - 1]?.id ?? null;
+
   const regularPosts = useMemo(
     () => posts.filter((p) => p.title !== "chat").slice().reverse(),
     [posts]
@@ -714,63 +721,77 @@ export default function CommunityClient() {
   }, [chatPosts]);
 
   useLayoutEffect(() => {
-    if (tab !== "chat" || !isMember) return;
+    previousChatCountRef.current = 0;
+    previousChatTabRef.current = null;
+    forceScrollChatRef.current = true;
+    shouldAutoScrollChatRef.current = true;
+  }, [communityId]);
 
-    const hasNewMessages = chatPosts.length > previousChatCountRef.current;
+  useLayoutEffect(() => {
+    if (loading || tab !== "chat" || !isMember) return;
+
     const openedChat = previousChatTabRef.current !== "chat";
     previousChatTabRef.current = tab;
-    const shouldScroll = openedChat || !initialChatScrollRef.current || (hasNewMessages && shouldAutoScrollChatRef.current);
+
+    const hasNewMessages = chatPosts.length > previousChatCountRef.current;
     previousChatCountRef.current = chatPosts.length;
+
+    const shouldScroll =
+      forceScrollChatRef.current ||
+      openedChat ||
+      (hasNewMessages && shouldAutoScrollChatRef.current);
 
     if (!shouldScroll) return;
 
-    const scrollToLatest = () => {
-      const chatContainer = chatContainerRef.current;
-      if (!chatContainer) return;
-      chatContainer.scrollTop = chatContainer.scrollHeight;
-      initialChatScrollRef.current = true;
+    if (forceScrollChatRef.current || openedChat) {
       shouldAutoScrollChatRef.current = true;
+    }
+
+    const snapToLatest = () => {
+      scrollChatToBottom("auto");
+      if (forceScrollChatRef.current) {
+        forceScrollChatRef.current = false;
+      }
     };
 
-    scrollToLatest();
-
-    const timers = [
-      window.setTimeout(scrollToLatest, 0),
-      window.setTimeout(scrollToLatest, 80),
-      window.setTimeout(scrollToLatest, 250),
-    ];
+    snapToLatest();
+    const raf = window.requestAnimationFrame(snapToLatest);
+    const timers = [0, 80, 250, 500, 900].map((ms) => window.setTimeout(snapToLatest, ms));
 
     const chatContainer = chatContainerRef.current;
     const observer = chatContainer
       ? new MutationObserver(() => {
-          if (!initialChatScrollRef.current || shouldAutoScrollChatRef.current) {
-            scrollToLatest();
+          if (shouldAutoScrollChatRef.current || forceScrollChatRef.current) {
+            snapToLatest();
           }
         })
       : null;
 
     if (chatContainer && observer) {
-      observer.observe(chatContainer, { childList: true, subtree: true, attributes: true, characterData: true });
+      observer.observe(chatContainer, { childList: true, subtree: true });
     }
 
+    const images = chatContainer?.querySelectorAll("img") ?? [];
+    images.forEach((img) => {
+      if (!img.complete) {
+        img.addEventListener("load", snapToLatest, { once: true });
+      }
+    });
+
     return () => {
+      window.cancelAnimationFrame(raf);
       timers.forEach((timer) => window.clearTimeout(timer));
       observer?.disconnect();
     };
-  }, [chatPosts.length, tab, isMember, communityId]);
-
-  useLayoutEffect(() => {
-    initialChatScrollRef.current = false;
-    previousChatCountRef.current = 0;
-    shouldAutoScrollChatRef.current = true;
-  }, [communityId]);
-
-  useLayoutEffect(() => {
-    if (tab === "chat") {
-      initialChatScrollRef.current = false;
-      shouldAutoScrollChatRef.current = true;
-    }
-  }, [tab]);
+  }, [
+    loading,
+    tab,
+    isMember,
+    communityId,
+    chatPosts.length,
+    lastChatMessageId,
+    scrollChatToBottom,
+  ]);
 
   if (loading) {
     return <BrandLoading label="Loading community..." />;
@@ -886,8 +907,9 @@ export default function CommunityClient() {
               shouldAutoScrollChatRef.current =
                 element.scrollHeight - element.scrollTop - element.clientHeight < 100;
             }}
-            className="cinema-card p-2 sm:p-4 mb-2 sm:mb-4 min-h-[180px] sm:min-h-[480px] max-h-[calc(100dvh-19rem)] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overflow-x-hidden overscroll-contain space-y-2 sm:space-y-3 w-full"
+            className="cinema-card p-2 sm:p-4 mb-2 sm:mb-4 min-h-[180px] sm:min-h-[480px] max-h-[calc(100dvh-19rem)] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overflow-x-hidden overscroll-contain w-full flex flex-col"
           >
+            <div className="mt-auto flex flex-col space-y-2 sm:space-y-3 w-full min-h-0">
             {chatPosts.length === 0 ? (
               <div className="relative text-center py-10 px-4">
                 <img
@@ -1045,6 +1067,8 @@ export default function CommunityClient() {
                 );
               })
             )}
+            <div ref={chatEndRef} className="h-px w-full shrink-0" aria-hidden />
+            </div>
           </div>
           {isMember ? (
             <div>
@@ -1068,24 +1092,14 @@ export default function CommunityClient() {
                   onChange={(e) => setNewMessage(e.target.value)}
                   onFocus={() => {
                     shouldAutoScrollChatRef.current = true;
-                    window.requestAnimationFrame(() => {
-                      const chatContainer = chatContainerRef.current;
-                      if (chatContainer) {
-                        chatContainer.scrollTop = chatContainer.scrollHeight;
-                      }
-                    });
+                    window.requestAnimationFrame(() => scrollChatToBottom("auto"));
                   }}
                   onBlur={() => {
                     chatFocusScrollYRef.current = null;
                     setMobileKeyboardOpen(false);
                     window.setTimeout(() => {
                       setMobileKeyboardOpen(false);
-                      window.requestAnimationFrame(() => {
-                        const chatContainer = chatContainerRef.current;
-                        if (chatContainer) {
-                          chatContainer.scrollTop = chatContainer.scrollHeight;
-                        }
-                      });
+                      window.requestAnimationFrame(() => scrollChatToBottom("auto"));
                     }, 180);
                   }}
                   onKeyDown={(e) => e.key === "Enter" && void sendChat()}
