@@ -9,6 +9,7 @@ import Avatar from "@/components/Avatar";
 import { usePresence } from "@/components/PresenceProvider";
 import { presenceProfileCaption, presenceTextClass } from "@/lib/presence";
 import { emitProfileUpdated, displayName, profileHref } from "@/lib/profile";
+import { updateOwnProfile } from "@/lib/profileUpdate";
 import { ensureDefaultCollections, LIKES_COLLECTION_SLUG, slugifyCollectionName } from "@/lib/collections";
 import StarRating from "@/components/StarRating";
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -60,6 +61,7 @@ export default function ProfileClient() {
   const [editBio, setEditBio] = useState("");
   const [editPrivate, setEditPrivate] = useState(false);
   const [usernameError, setUsernameError] = useState("");
+  const [profileSaveError, setProfileSaveError] = useState("");
   const [avatarError, setAvatarError] = useState("");
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -363,38 +365,38 @@ export default function ProfileClient() {
   async function saveProfile() {
     if (!profile || !currentUser) return;
     setUsernameError("");
+    setProfileSaveError("");
 
-    if (editUsername && editUsername !== profile.username) {
-      const { data: existing } = await supabase
-        .from("profiles")
-        .select("id")
-        .eq("username", editUsername.toLowerCase())
-        .neq("id", profile.id)
-        .maybeSingle();
+    const { data: updated, error } = await updateOwnProfile(supabase, currentUser.id, {
+      display_name: editName,
+      username: editUsername,
+      bio: editBio,
+      is_private: editPrivate,
+    });
 
-      if (existing) {
-        setUsernameError("Username is already taken");
-        return;
+    if (error) {
+      if (error.toLowerCase().includes("username")) {
+        setUsernameError(error);
+      } else {
+        setProfileSaveError(error);
       }
+      return;
     }
 
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        display_name: editName,
-        username: editUsername.toLowerCase() || null,
-        bio: editBio,
-        is_private: editPrivate,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", profile.id);
+    if (!updated) return;
 
-    if (!error) {
-      setEditing(false);
-      emitProfileUpdated();
-      loadProfile();
+    setProfile((prev) => (prev ? { ...prev, ...updated } : updated));
+    setEditName(updated.display_name || "");
+    setEditUsername(updated.username || "");
+    setEditBio(updated.bio || "");
+    setEditPrivate(!!updated.is_private);
+    setEditing(false);
+    emitProfileUpdated();
+
+    if (isOwnProfile && updated.username && params.id === "me") {
+      router.replace(`/profile/${updated.username}`);
     } else {
-      setUsernameError(error.message);
+      void loadProfile(true);
     }
   }
 
@@ -830,6 +832,7 @@ export default function ProfileClient() {
                   </div>
                   {usernameError && <p className="text-red-400 text-sm mt-1">{usernameError}</p>}
                 </div>
+                {profileSaveError && <p className="text-red-400 text-sm">{profileSaveError}</p>}
                 <div>
                   <label className="block text-sm text-[var(--text-secondary)] mb-1">Bio</label>
                   <textarea className="cinema-input min-h-[80px]" value={editBio} onChange={(e) => setEditBio(e.target.value)} />
@@ -925,7 +928,15 @@ export default function ProfileClient() {
 
                     <div className="flex flex-wrap items-center gap-3">
                       {isOwnProfile ? (
-                        <button type="button" onClick={() => setEditing(true)} className="btn-outline-gold text-sm">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setProfileSaveError("");
+                            setUsernameError("");
+                            setEditing(true);
+                          }}
+                          className="btn-outline-gold text-sm"
+                        >
                           Edit Profile
                         </button>
                       ) : iBlockedThem ? (

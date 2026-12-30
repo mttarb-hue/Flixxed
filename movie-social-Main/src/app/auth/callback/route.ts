@@ -19,19 +19,33 @@ export async function GET(request: Request) {
         if (typeof meta.username === "string" && meta.username.trim()) {
           profilePatch.username = meta.username.trim().toLowerCase();
         }
-        if (typeof meta.full_name === "string" && meta.full_name.trim()) {
-          profilePatch.display_name = meta.full_name.trim();
-        }
-        if (typeof meta.birthday === "string" && meta.birthday.trim()) {
-          profilePatch.birthday = meta.birthday.trim();
-        }
-        if (Object.keys(profilePatch).length > 0) {
-          try {
-            const admin = createAdminClient();
-            await admin.from("profiles").update(profilePatch).eq("id", user.id);
-          } catch {
-            // Login still succeeds if service role is missing or username is taken
+        try {
+          const admin = createAdminClient();
+          const { data: existing } = await admin
+            .from("profiles")
+            .select("display_name, username")
+            .eq("id", user.id)
+            .maybeSingle();
+
+          if (
+            typeof meta.full_name === "string" &&
+            meta.full_name.trim() &&
+            (!existing?.display_name?.trim() ||
+              existing.display_name === "New User" ||
+              existing.display_name === meta.full_name.trim())
+          ) {
+            profilePatch.display_name = meta.full_name.trim();
           }
+
+          if (typeof meta.birthday === "string" && meta.birthday.trim()) {
+            profilePatch.birthday = meta.birthday.trim();
+          }
+
+          if (Object.keys(profilePatch).length > 0) {
+            await admin.from("profiles").update(profilePatch).eq("id", user.id);
+          }
+        } catch {
+          // Login still succeeds if service role is missing or username is taken
         }
       }
       return NextResponse.redirect(`${origin}${next}`);
