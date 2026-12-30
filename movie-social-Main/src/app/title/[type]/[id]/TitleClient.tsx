@@ -17,6 +17,7 @@ import type { WatchProvidersPayload } from "@/lib/tmdb";
 import StreamingPlatforms from "@/components/StreamingPlatforms";
 import ReviewSpoilerBody from "@/components/ReviewSpoilerBody";
 import { formatPostedAt } from "@/lib/formatPostedAt";
+import { mediaTypeLabel } from "@/lib/mediaTypeLabel";
 
 interface Props {
   id: string;
@@ -85,13 +86,37 @@ export default function TitleClient({
   const [newCollectionName, setNewCollectionName] = useState("");
   const [collectionError, setCollectionError] = useState("");
   const [onRecentlyWatched, setOnRecentlyWatched] = useState(false);
+  const [regionProviders, setRegionProviders] = useState<WatchProvidersPayload | null>(watchProviders);
 
   const posterPath = poster?.includes("/t/p/")
     ? `/${poster.split("/").pop()}`
     : poster;
 
   useEffect(() => {
+    setRegionProviders(watchProviders);
+  }, [watchProviders]);
+
+  useEffect(() => {
     loadUserAndReviews();
+  }, [id, type]);
+
+  useEffect(() => {
+    async function loadRegionalProviders() {
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) return;
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("watch_region")
+        .eq("id", authUser.id)
+        .maybeSingle();
+      const region = profile?.watch_region;
+      if (!region) return;
+      const res = await fetch(`/api/watch-providers?type=${type}&id=${id}&region=${encodeURIComponent(region)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.providers) setRegionProviders(data.providers);
+    }
+    void loadRegionalProviders();
   }, [id, type]);
 
   useEffect(() => {
@@ -850,7 +875,9 @@ export default function TitleClient({
         </div>
 
         <div className="flex-1 min-w-0">
-          <p className="text-sm text-gold uppercase tracking-wider mb-1">{type}</p>
+          <span className="inline-block text-xs font-semibold uppercase tracking-wider text-gold border border-[var(--border-gold)] bg-[var(--gold-glow)] px-2.5 py-0.5 rounded-full mb-2">
+            {mediaTypeLabel(type)}
+          </span>
           <h1 className="text-3xl sm:text-4xl font-bold mb-2">{title}</h1>
           <p className="text-[var(--text-secondary)] mb-1">{year}</p>
           <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -869,7 +896,7 @@ export default function TitleClient({
           </div>
           <p className="text-[var(--text-secondary)] mb-6 max-w-xl leading-relaxed">{overview}</p>
 
-          <StreamingPlatforms providers={watchProviders} />
+          <StreamingPlatforms providers={regionProviders} />
         </div>
       </div>
 

@@ -11,7 +11,9 @@ import EditCommunityModal from "@/components/EditCommunityModal";
 import { displayName, profileHref, reportUsername } from "@/lib/profile";
 import { canEditChatMessage } from "@/lib/chatEdit";
 import { deleteCommunityChatMessage, editCommunityChatMessage } from "@/lib/messageMutations";
-import { notifyUsers } from "@/lib/notifications";
+import { notifyCommunityMembers } from "@/lib/communityNotify";
+import JoinCommunityModal from "@/components/JoinCommunityModal";
+import type { CommunityNotificationPref } from "@/lib/communityNotificationPref";
 import ChatReactions from "@/components/ChatReactions";
 import BrandLoading from "@/components/BrandLoading";
 import { FLIXXED_LOGO_SRC } from "@/lib/brand";
@@ -148,6 +150,7 @@ export default function CommunityClient() {
   const [postReactions, setPostReactions] = useState<Record<string, ChatReactionSummary>>({});
   const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false);
   const [mobileVisibleHeight, setMobileVisibleHeight] = useState<number | null>(null);
+  const [showJoinModal, setShowJoinModal] = useState(false);
 
   useEffect(() => {
     loadCommunity();
@@ -380,23 +383,31 @@ export default function CommunityClient() {
     };
   }
 
-  async function joinCommunity() {
+  async function joinCommunity(notificationPref: CommunityNotificationPref = "all") {
     if (!currentUser || !community) return;
     if (!community.is_public) {
       setActionError("Private communities can only be joined with a 6-digit invite code.");
       return;
     }
     setActionError("");
-    const { error } = await supabase.from("community_members").insert({
+    const memberPayload: Record<string, unknown> = {
       community_id: communityId,
       user_id: currentUser.id,
       role: "member",
       status: "active",
-    });
+      notification_pref: notificationPref,
+    };
+    let { error } = await supabase.from("community_members").insert(memberPayload);
+    if (error && error.message.includes("notification_pref")) {
+      const { notification_pref: _ignored, ...fallbackPayload } = memberPayload;
+      const retry = await supabase.from("community_members").insert(fallbackPayload);
+      error = retry.error;
+    }
     if (error) {
       setActionError(accessError(error.message));
       return;
     }
+    setShowJoinModal(false);
     if (!community.is_public) setIsPending(true);
     await loadCommunity();
   }
@@ -455,18 +466,21 @@ export default function CommunityClient() {
         return;
       }
 
-      if (replyTo?.user_id && replyTo.user_id !== currentUser.id) {
-        await notifyUsers(supabase, [
-          {
-            user_id: replyTo.user_id,
-            actor_id: currentUser.id,
-            type: "community_chat_reply",
-            community_id: communityId,
-            body: `Someone replied to your message in ${community?.name || "a community"}`,
-            link: `/communities/${communityId}`,
-          },
-        ]);
-      }
+      const chatEvent = replyTo ? "chat_reply" : "chat";
+      const actorName =
+        currentUser.user_metadata?.full_name ||
+        currentUser.user_metadata?.username ||
+        "Someone";
+      await notifyCommunityMembers(supabase, {
+        communityId,
+        actorId: currentUser.id,
+        event: chatEvent,
+        replyTargetUserId: replyTo?.user_id,
+        body: replyTo
+          ? `${actorName} replied in ${community?.name || "a community"} live chat`
+          : `${actorName} sent a message in ${community?.name || "a community"} live chat`,
+        link: `/communities/${communityId}`,
+      });
 
       setNewMessage("");
       setChatFile(null);
@@ -509,6 +523,18 @@ export default function CommunityClient() {
         setSending(false);
         return;
       }
+      const actorName =
+        currentUser.user_metadata?.full_name ||
+        currentUser.user_metadata?.username ||
+        "Someone";
+      await notifyCommunityMembers(supabase, {
+        communityId,
+        actorId: currentUser.id,
+        event: "post",
+        body: `${actorName} posted in ${community?.name || "a community"}`,
+        link: `/communities/${communityId}`,
+      });
+
       setNewPost("");
       setPostFile(null);
       await loadPosts();
@@ -805,7 +831,7 @@ export default function CommunityClient() {
                 {members.length} {members.length === 1 ? "member" : "members"}
               </button>
               {!isMember && !isPending && currentUser && community.is_public && (
-                <button onClick={() => void joinCommunity()} className="btn-gold text-sm">
+                <button onClick={() => setShowJoinModal(true)} className="btn-gold text-sm">
                   Join
                 </button>
               )}
@@ -1285,6 +1311,14 @@ export default function CommunityClient() {
             </div>
           ))}
         </div>
+      )}
+
+      {showJoinModal && community && (
+        <JoinCommunityModal
+          communityName={community.name}
+          onCancel={() => setShowJoinModal(false)}
+          onConfirm={(pref) => joinCommunity(pref)}
+        />
       )}
 
       {confirmLeave && (

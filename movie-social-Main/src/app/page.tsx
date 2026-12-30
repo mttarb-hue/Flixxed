@@ -10,6 +10,10 @@ import TopTenRightNow from "@/components/TopTenRightNow";
 import TopReviewsNow from "@/components/TopReviewsNow";
 import FlixxedLogo from "@/components/FlixxedLogo";
 import BrandLoading from "@/components/BrandLoading";
+import RegionOnboardingModal from "@/components/RegionOnboardingModal";
+import SuggestedFriends from "@/components/SuggestedFriends";
+import { PROFILE_UPDATED_EVENT } from "@/lib/profile";
+import { greetingFirstName } from "@/lib/mediaTypeLabel";
 
 export default function Home() {
   const [user, setUser] = useState<any>(null);
@@ -18,19 +22,39 @@ export default function Home() {
   const [reviewedKeys, setReviewedKeys] = useState<Set<string>>(new Set());
   const [showAdd, setShowAdd] = useState(false);
   const [justSignedUp, setJustSignedUp] = useState(false);
+  const [homeName, setHomeName] = useState("");
+  const [showRegionModal, setShowRegionModal] = useState(false);
+  const [watchRegion, setWatchRegion] = useState<string | null>(null);
   const supabase = createClient();
+
+  async function loadProfileGreeting(userId: string) {
+    const { data } = await supabase
+      .from("profiles")
+      .select("display_name, username, watch_region")
+      .eq("id", userId)
+      .maybeSingle();
+    setHomeName(greetingFirstName(data));
+    const region = data?.watch_region || null;
+    setWatchRegion(region);
+    return region;
+  }
 
   useEffect(() => {
     async function load() {
       const { data: { user } } = await supabase.auth.getUser();
       setUser(user);
 
-      if (sessionStorage.getItem("flixxed_just_signed_up") === "true") {
+      const signedUp = sessionStorage.getItem("flixxed_just_signed_up") === "true";
+      if (signedUp) {
         setJustSignedUp(true);
         sessionStorage.removeItem("flixxed_just_signed_up");
       }
 
       if (user) {
+        const region = await loadProfileGreeting(user.id);
+        if (signedUp || !region) {
+          setShowRegionModal(true);
+        }
         const { data } = await supabase
           .from("watched")
           .select("*")
@@ -52,6 +76,14 @@ export default function Home() {
       setLoading(false);
     }
     load();
+
+    const onProfileUpdated = () => {
+      supabase.auth.getUser().then(({ data: { user: u } }) => {
+        if (u) void loadProfileGreeting(u.id);
+      });
+    };
+    window.addEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
+    return () => window.removeEventListener(PROFILE_UPDATED_EVENT, onProfileUpdated);
   }, []);
 
   if (loading) {
@@ -105,7 +137,7 @@ export default function Home() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
       <h1 className="text-2xl sm:text-3xl font-bold mb-8">
-        {justSignedUp ? "Hi" : "Welcome back"}{user.user_metadata?.full_name ? `, ${user.user_metadata.full_name.split(" ")[0]}` : ""}
+        {justSignedUp ? "Hi" : "Welcome back"}{homeName ? `, ${homeName}` : ""}
       </h1>
 
       {/* Recently Watched */}
@@ -163,8 +195,20 @@ export default function Home() {
 
       <PersonalizedSpotlight />
       <TopTenRightNow />
+      <SuggestedFriends userId={user.id} />
       <DiscoverCatalog variant="home" />
       <TopReviewsNow />
+
+      {showRegionModal && user && (
+        <RegionOnboardingModal
+          userId={user.id}
+          initialRegion={watchRegion}
+          onSaved={(region) => {
+            setWatchRegion(region);
+            setShowRegionModal(false);
+          }}
+        />
+      )}
 
       {showAdd && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">

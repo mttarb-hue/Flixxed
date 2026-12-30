@@ -27,6 +27,7 @@ import {
 } from "@/lib/chatReactions";
 import { fetchDmReactions, toggleDmReaction } from "@/lib/chatReactionMutations";
 import BrandLoading from "@/components/BrandLoading";
+import { notifyDmRequest } from "@/lib/dmRequestNotifications";
 
 interface ConversationRow {
   id: string;
@@ -47,6 +48,7 @@ function MessagesContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const toUserId = searchParams.get("to");
+  const conversationParam = searchParams.get("conversation");
 
   const [user, setUser] = useState<any>(null);
   const [myName, setMyName] = useState("Someone");
@@ -84,7 +86,7 @@ function MessagesContent() {
 
   useEffect(() => {
     loadAll();
-  }, [toUserId]);
+  }, [toUserId, conversationParam]);
 
   useEffect(() => {
     if (!user) return;
@@ -279,7 +281,18 @@ function MessagesContent() {
 
     setConversations(rows);
 
-    if (toUserId && toUserId !== user.id) {
+    if (conversationParam) {
+      const existingConvo = rows.find((row) => row.id === conversationParam);
+      if (existingConvo) {
+        setActiveId(existingConvo.id);
+        setTab(
+          existingConvo.status === "pending" && existingConvo.requested_by !== user.id
+            ? "requests"
+            : "inbox"
+        );
+        setTargetProfile(null);
+      }
+    } else if (toUserId && toUserId !== user.id) {
       const existing = rows.find((row) => row.other?.id === toUserId);
       if (existing) {
         setActiveId(existing.id);
@@ -377,6 +390,13 @@ function MessagesContent() {
       );
       return;
     }
+
+    const { data: senderProfile } = await supabase
+      .from("profiles")
+      .select("display_name, username")
+      .eq("id", user.id)
+      .maybeSingle();
+    await notifyDmRequest(supabase, targetProfile.id, user.id, senderProfile, conversationId);
 
     setRequestDraft("");
     setTargetProfile(null);

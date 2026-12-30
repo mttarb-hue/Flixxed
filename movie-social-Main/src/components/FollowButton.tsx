@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { followButtonLabel, type FollowRelation } from "@/lib/follows";
 import { cancelFollowRequest, sendFollowRequest } from "@/lib/followRequests";
+import { notifyNewFollow } from "@/lib/newFollowNotification";
 
 interface FollowButtonProps {
   currentUserId?: string | null;
@@ -34,12 +35,12 @@ export default function FollowButton({
     if (!currentUserId) return;
     setBusy(true);
     try {
+      const { data: me } = await supabase
+        .from("profiles")
+        .select("display_name, username")
+        .eq("id", currentUserId)
+        .maybeSingle();
       if (targetIsPrivate) {
-        const { data: me } = await supabase
-          .from("profiles")
-          .select("display_name, username")
-          .eq("id", currentUserId)
-          .maybeSingle();
         await sendFollowRequest(supabase, currentUserId, targetId, me);
         onChanged?.("requested");
       } else {
@@ -48,6 +49,7 @@ export default function FollowButton({
           following_id: targetId,
         });
         if (error) throw error;
+        await notifyNewFollow(supabase, currentUserId, targetId, me);
         const next: FollowRelation = relation === "follow_back" ? "friends" : "following";
         onChanged?.(next);
       }

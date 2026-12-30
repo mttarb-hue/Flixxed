@@ -6,6 +6,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { decideFollowRequestNotification } from "@/lib/followRequestNotifications";
+import { respondToDmRequestNotification } from "@/lib/dmRequestNotifications";
 
 export default function NotificationsPage() {
   const supabase = createClient();
@@ -14,6 +15,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [adminDecision, setAdminDecision] = useState<{ item: any; approve: boolean } | null>(null);
   const [followDecision, setFollowDecision] = useState<{ item: any; approve: boolean } | null>(null);
+  const [dmDecision, setDmDecision] = useState<{ item: any; approve: boolean } | null>(null);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,6 +63,15 @@ export default function NotificationsPage() {
     setItems((current) => current.filter((row) => row.id !== item.id));
   }
 
+  async function decideDm(item: any, approve: boolean) {
+    try {
+      await respondToDmRequestNotification(supabase, item, approve);
+    } catch {
+      return;
+    }
+    setItems((current) => current.filter((row) => row.id !== item.id));
+  }
+
   async function decideFollow(item: any, approve: boolean) {
     if (!currentUserId || !item.actor_id) return;
     try {
@@ -101,6 +112,12 @@ export default function NotificationsPage() {
                     <button onClick={() => setFollowDecision({ item, approve: false })} className="btn-outline-gold text-xs">Decline</button>
                   </>
                 )}
+                {item.type === "dm_request" && (
+                  <>
+                    <button onClick={() => setDmDecision({ item, approve: true })} className="btn-gold text-xs">Accept</button>
+                    <button onClick={() => setDmDecision({ item, approve: false })} className="btn-outline-gold text-xs">Decline</button>
+                  </>
+                )}
               </div>
             </div>
           ))}
@@ -129,6 +146,18 @@ export default function NotificationsPage() {
             const next = followDecision;
             setFollowDecision(null);
             void decideFollow(next.item, next.approve);
+          }}
+        />
+      )}
+      {dmDecision && (
+        <ConfirmDialog
+          title={dmDecision.approve ? "Accept message request?" : "Decline message request?"}
+          confirmLabel={dmDecision.approve ? "Accept" : "Decline"}
+          onCancel={() => setDmDecision(null)}
+          onConfirm={() => {
+            const next = dmDecision;
+            setDmDecision(null);
+            void decideDm(next.item, next.approve);
           }}
         />
       )}

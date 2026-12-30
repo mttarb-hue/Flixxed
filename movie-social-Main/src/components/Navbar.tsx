@@ -19,6 +19,7 @@ import {
   unreadMessageGroups,
 } from "@/lib/messages";
 import { decideFollowRequestNotification } from "@/lib/followRequestNotifications";
+import { respondToDmRequestNotification } from "@/lib/dmRequestNotifications";
 
 interface UnreadGroup {
   conversationId: string;
@@ -43,6 +44,7 @@ export default function Navbar() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [adminDecision, setAdminDecision] = useState<{ item: any; approve: boolean } | null>(null);
   const [followDecision, setFollowDecision] = useState<{ item: any; approve: boolean } | null>(null);
+  const [dmDecision, setDmDecision] = useState<{ item: any; approve: boolean } | null>(null);
   const [notifications, setNotifications] = useState<any[]>([]);
   const [messageGroups, setMessageGroups] = useState<UnreadGroup[]>([]);
   const [mounted, setMounted] = useState(false);
@@ -117,6 +119,16 @@ export default function Navbar() {
         .in("id", unread);
       setNotifCount(0);
     }
+  }
+
+  async function decideDmRequest(item: any, approve: boolean) {
+    try {
+      await respondToDmRequestNotification(supabase, item, approve);
+    } catch {
+      return;
+    }
+    setNotifications((current) => current.filter((row) => row.id !== item.id));
+    if (user) await loadNotifCount(user.id);
   }
 
   async function decideFollowRequest(item: any, approve: boolean) {
@@ -255,7 +267,7 @@ export default function Navbar() {
     window.location.href = "/";
   };
 
-  const badgeCount = unreadMessages;
+  const badgeCount = notifCount + unreadMessages;
 
   const notificationBellIcon = (
     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
@@ -555,6 +567,12 @@ export default function Navbar() {
                         <button onClick={() => setFollowDecision({ item, approve: false })} className="btn-outline-gold text-xs">Decline</button>
                       </>
                     )}
+                    {item.type === "dm_request" && (
+                      <>
+                        <button onClick={() => setDmDecision({ item, approve: true })} className="btn-gold text-xs">Accept</button>
+                        <button onClick={() => setDmDecision({ item, approve: false })} className="btn-outline-gold text-xs">Decline</button>
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
@@ -588,6 +606,19 @@ export default function Navbar() {
             const next = followDecision;
             setFollowDecision(null);
             void decideFollowRequest(next.item, next.approve);
+          }}
+        />
+      )}
+
+      {dmDecision && (
+        <ConfirmDialog
+          title={dmDecision.approve ? "Accept message request?" : "Decline message request?"}
+          confirmLabel={dmDecision.approve ? "Accept" : "Decline"}
+          onCancel={() => setDmDecision(null)}
+          onConfirm={() => {
+            const next = dmDecision;
+            setDmDecision(null);
+            void decideDmRequest(next.item, next.approve);
           }}
         />
       )}

@@ -10,11 +10,13 @@ import { isAtLeastAge, maxBirthdayForMinimumAge } from "@/lib/age";
 import { userHasEmailPasswordIdentity } from "@/lib/auth/identity";
 import { validatePassword } from "@/lib/auth/password";
 import FlixxedLogo from "@/components/FlixxedLogo";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function AuthPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
   const [usernameTaken, setUsernameTaken] = useState(false);
@@ -150,6 +152,11 @@ export default function AuthPage() {
       const passwordError = validatePassword(password);
       if (passwordError) {
         setError(passwordError);
+        setLoading(false);
+        return;
+      }
+      if (password !== confirmPassword) {
+        setError("Passwords do not match");
         setLoading(false);
         return;
       }
@@ -389,13 +396,12 @@ export default function AuthPage() {
             </div>
             <div>
               <label className="block text-sm text-[var(--text-secondary)] mb-1.5">Password</label>
-              <input
-                type="password"
-                required
+              <PasswordInput
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClass(false) + " pl-4"}
-                placeholder="••••••••"
+                onChange={setPassword}
+                required
+                inputClass={inputClass}
+                autoComplete={mode === "signup" ? "new-password" : "current-password"}
               />
               {mode === "signup" && (
                 <p className="mt-1.5 text-xs text-[var(--text-muted)]">
@@ -403,6 +409,22 @@ export default function AuthPage() {
                 </p>
               )}
             </div>
+            {mode === "signup" && (
+              <div>
+                <label className="block text-sm text-[var(--text-secondary)] mb-1.5">Confirm password</label>
+                <PasswordInput
+                  value={confirmPassword}
+                  onChange={setConfirmPassword}
+                  required
+                  hasError={!!confirmPassword && password !== confirmPassword}
+                  inputClass={inputClass}
+                  autoComplete="new-password"
+                />
+                {confirmPassword && password !== confirmPassword && (
+                  <p className="text-red-400 text-sm mt-1">Passwords do not match</p>
+                )}
+              </div>
+            )}
             {mode === "signup" && (
               <label className="flex items-start gap-3 text-sm text-[var(--text-secondary)]">
                 <input
@@ -439,7 +461,12 @@ export default function AuthPage() {
               type="submit"
               disabled={
                 loading ||
-                (mode === "signup" && (usernameTaken || !!usernameError || !acceptedLegal))
+                (mode === "signup" &&
+                  (usernameTaken ||
+                    !!usernameError ||
+                    !acceptedLegal ||
+                    !confirmPassword ||
+                    password !== confirmPassword))
               }
               className="w-full btn-gold py-3 disabled:opacity-60"
             >
@@ -458,6 +485,7 @@ export default function AuthPage() {
                     setMessage(null);
                     setBirthday("");
                     setAcceptedLegal(false);
+                    setConfirmPassword("");
                   }}
                   className="text-gold hover:underline"
                 >
@@ -474,6 +502,7 @@ export default function AuthPage() {
                     setMessage(null);
                     setBirthday("");
                     setAcceptedLegal(false);
+                    setConfirmPassword("");
                   }}
                   className="text-gold hover:underline"
                 >
