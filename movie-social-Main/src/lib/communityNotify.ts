@@ -11,8 +11,10 @@ export async function notifyCommunityMembers(
     body: string;
     link: string;
     replyTargetUserId?: string | null;
+    excludeUserIds?: string[];
   }
 ) {
+  const excluded = new Set(opts.excludeUserIds || []);
   const { data: members, error } = await supabase
     .from("community_members")
     .select("user_id, notification_pref")
@@ -22,7 +24,7 @@ export async function notifyCommunityMembers(
   if (error || !members?.length) return;
 
   const rows = members
-    .filter((m) => m.user_id && m.user_id !== opts.actorId)
+    .filter((m) => m.user_id && m.user_id !== opts.actorId && !excluded.has(m.user_id))
     .filter((m) =>
       shouldNotifyCommunityMember(m.notification_pref, opts.event, {
         isReplyToMember: opts.replyTargetUserId === m.user_id,

@@ -33,6 +33,24 @@ export const COMMUNITY_NOTIFICATION_OPTIONS: {
 
 export type CommunityNotifyEvent = "post" | "chat" | "chat_reply";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export async function updateCommunityMemberNotificationPref(
+  supabase: SupabaseClient,
+  communityId: string,
+  userId: string,
+  notificationPref: CommunityNotificationPref
+): Promise<string | null> {
+  const { error } = await supabase
+    .from("community_members")
+    .update({ notification_pref: notificationPref })
+    .eq("community_id", communityId)
+    .eq("user_id", userId);
+  if (!error) return null;
+  if (error.message.includes("notification_pref")) return null;
+  return error.message;
+}
+
 export function shouldNotifyCommunityMember(
   pref: CommunityNotificationPref | string | null | undefined,
   event: CommunityNotifyEvent,

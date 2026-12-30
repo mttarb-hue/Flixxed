@@ -12,8 +12,14 @@ import { displayName, profileHref, reportUsername } from "@/lib/profile";
 import { canEditChatMessage } from "@/lib/chatEdit";
 import { deleteCommunityChatMessage, editCommunityChatMessage } from "@/lib/messageMutations";
 import { notifyCommunityMembers } from "@/lib/communityNotify";
+import { findMentionedUserIds, mentionSnippet, type MentionMember } from "@/lib/communityMentions";
+import { notifyUsers } from "@/lib/notifications";
+import TypingLabel from "@/components/TypingLabel";
 import JoinCommunityModal from "@/components/JoinCommunityModal";
-import type { CommunityNotificationPref } from "@/lib/communityNotificationPref";
+import {
+  type CommunityNotificationPref,
+  updateCommunityMemberNotificationPref,
+} from "@/lib/communityNotificationPref";
 import ChatReactions from "@/components/ChatReactions";
 import BrandLoading from "@/components/BrandLoading";
 import { FLIXXED_LOGO_SRC } from "@/lib/brand";
@@ -160,10 +166,64 @@ export default function CommunityClient() {
   const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false);
   const [mobileVisibleHeight, setMobileVisibleHeight] = useState<number | null>(null);
   const [showJoinModal, setShowJoinModal] = useState(false);
+  const [showNotifPrefModal, setShowNotifPrefModal] = useState(false);
+  const [myNotificationPref, setMyNotificationPref] = useState<CommunityNotificationPref>("all");
+  const [myChatName, setMyChatName] = useState("Someone");
+  const [typingName, setTypingName] = useState<string | null>(null);
+  const communityTypingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const communityTypingClearRef = useRef<number | null>(null);
+  const lastCommunityTypedAtRef = useRef(0);
 
   useEffect(() => {
     loadCommunity();
   }, [communityId]);
+
+  useEffect(() => {
+    if (!communityId || !currentUser?.id || !isMember) {
+      setTypingName(null);
+      return;
+    }
+
+    const channel = supabase
+      .channel(`community-typing:${communityId}`, {
+        config: { broadcast: { self: false } },
+      })
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
+        if (!payload?.userId || payload.userId === currentUser.id) return;
+        setTypingName(typeof payload.name === "string" && payload.name.trim() ? payload.name.trim() : "Someone");
+        if (communityTypingClearRef.current) {
+          window.clearTimeout(communityTypingClearRef.current);
+        }
+        communityTypingClearRef.current = window.setTimeout(() => {
+          setTypingName(null);
+        }, 1800);
+      })
+      .subscribe();
+
+    communityTypingChannelRef.current = channel;
+
+    return () => {
+      if (communityTypingClearRef.current) {
+        window.clearTimeout(communityTypingClearRef.current);
+        communityTypingClearRef.current = null;
+      }
+      communityTypingChannelRef.current = null;
+      setTypingName(null);
+      void supabase.removeChannel(channel);
+    };
+  }, [communityId, currentUser?.id, isMember]);
+
+  function sendCommunityTyping() {
+    if (!currentUser?.id || !isMember) return;
+    const now = Date.now();
+    if (now - lastCommunityTypedAtRef.current < 700) return;
+    lastCommunityTypedAtRef.current = now;
+    void communityTypingChannelRef.current?.send({
+      type: "broadcast",
+      event: "typing",
+      payload: { communityId, userId: currentUser.id, name: myChatName },
+    });
+  }
 
   useEffect(() => {
     if (!communityId || !isMember) return;
@@ -295,6 +355,16 @@ export default function CommunityClient() {
     setActionError("");
     const { data: { user } } = await supabase.auth.getUser();
     setCurrentUser(user);
+    if (user) {
+      const { data: me } = await supabase
+        .from("profiles")
+        .select("display_name, username")
+        .eq("id", user.id)
+        .maybeSingle();
+      setMyChatName(displayName(me));
+    } else {
+      setMyChatName("Someone");
+    }
 
     const { data: comm } = await supabase
       .from("communities")
@@ -341,6 +411,9 @@ export default function CommunityClient() {
       setIsMember(memberCanView);
       setIsPending(myMembership?.status === "pending");
       setIsAdmin(creator || myMembership?.role === "owner" || myMembership?.role === "mod");
+      setMyNotificationPref(
+        (myMembership?.notification_pref as CommunityNotificationPref | undefined) || "all"
+      );
 
       if (!memberCanView) {
         setPosts([]);
@@ -417,6 +490,23 @@ export default function CommunityClient() {
     await loadCommunity();
   }
 
+  async function saveNotificationPref(notificationPref: CommunityNotificationPref) {
+    if (!currentUser || !isMember) return;
+    setActionError("");
+    const err = await updateCommunityMemberNotificationPref(
+      supabase,
+      communityId,
+      currentUser.id,
+      notificationPref
+    );
+    if (err) {
+      setActionError(err);
+      return;
+    }
+    setMyNotificationPref(notificationPref);
+    setShowNotifPrefModal(false);
+  }
+
   async function leaveCommunity() {
     if (!currentUser) return;
     setActionError("");
@@ -472,15 +562,37 @@ export default function CommunityClient() {
       }
 
       const chatEvent = replyTo ? "chat_reply" : "chat";
-      const actorName =
-        currentUser.user_metadata?.full_name ||
-        currentUser.user_metadata?.username ||
-        "Someone";
+      const actorName = myChatName || "Someone";
+      const messageBody = payload.body;
+
+      const mentionMembers: MentionMember[] = members.map((m: any) => ({
+        user_id: m.user_id,
+        username: m.profiles?.username ?? null,
+        display_name: m.profiles?.display_name ?? null,
+      }));
+      const mentionIds = findMentionedUserIds(messageBody, mentionMembers, currentUser.id);
+
+      if (mentionIds.length > 0) {
+        const preview = mentionSnippet(messageBody);
+        await notifyUsers(
+          supabase,
+          mentionIds.map((userId) => ({
+            user_id: userId,
+            actor_id: currentUser.id,
+            community_id: communityId,
+            type: "community_mention",
+            body: `${actorName} mentioned you in ${community?.name || "a community"}: “${preview}”`,
+            link: `/communities/${communityId}`,
+          }))
+        );
+      }
+
       await notifyCommunityMembers(supabase, {
         communityId,
         actorId: currentUser.id,
         event: chatEvent,
         replyTargetUserId: replyTo?.user_id,
+        excludeUserIds: mentionIds,
         body: replyTo
           ? `${actorName} replied in ${community?.name || "a community"} live chat`
           : `${actorName} sent a message in ${community?.name || "a community"} live chat`,
@@ -488,6 +600,7 @@ export default function CommunityClient() {
       });
 
       setNewMessage("");
+      setTypingName(null);
       setChatFile(null);
       setReplyTo(null);
       await loadPosts();
@@ -808,8 +921,10 @@ export default function CommunityClient() {
 
   return (
     <div className="max-w-4xl mx-auto w-full px-2 sm:px-4 py-3 sm:py-6 lg:py-10 pb-[max(1rem,env(safe-area-inset-bottom))] overflow-x-hidden">
-      <div className="cinema-card p-3 sm:p-6 mb-3 sm:mb-6">
-        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+      <div
+        className={`cinema-card p-3 sm:p-6 mb-3 sm:mb-6 relative${isMember && currentUser ? " pb-12 sm:pb-14" : ""}`}
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
           <div
             className="w-12 h-12 sm:w-16 sm:h-16 rounded-xl bg-[var(--blue-mid)] border border-[var(--border-gold)] flex items-center justify-center text-xl sm:text-2xl text-gold flex-shrink-0 overflow-hidden"
@@ -876,12 +991,31 @@ export default function CommunityClient() {
             <button
               type="button"
               onClick={() => setShowEditCommunity(true)}
-              className="btn-outline-gold text-sm shrink-0 w-full sm:w-auto"
+              className="btn-outline-gold text-sm shrink-0 w-full sm:w-auto sm:self-start"
             >
               Edit community
             </button>
           )}
         </div>
+        {isMember && currentUser && (
+          <button
+            type="button"
+            onClick={() => setShowNotifPrefModal(true)}
+            className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 p-2 rounded-lg text-[var(--text-muted)] hover:text-white hover:bg-white/10 transition-colors"
+            aria-label="Notification preferences"
+            title="Notification preferences"
+          >
+            <svg className="w-[1.125rem] h-[1.125rem]" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden>
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+              />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+        )}
       </div>
 
       <div className={`grid grid-cols-3 gap-1 sm:flex sm:gap-2 mb-3 sm:mb-6 border-b border-[var(--border)]`}>
@@ -1072,6 +1206,11 @@ export default function CommunityClient() {
           </div>
           {isMember ? (
             <div>
+              {typingName && (
+                <div className="mb-2 px-1">
+                  <TypingLabel name={typingName} />
+                </div>
+              )}
               {replyTo && (
                 <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mb-2">
                   <span>Replying to {replyTo.profiles?.display_name || replyTo.profiles?.username || "User"}</span>
@@ -1087,9 +1226,12 @@ export default function CommunityClient() {
               <div className="sticky bottom-0 z-20 grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 bg-[var(--bg-primary)] py-1 sm:static sm:flex sm:gap-2">
                 <input
                   className="cinema-input flex-1 min-w-0 text-base sm:text-sm"
-                  placeholder="Type a message..."
+                  placeholder="Type a message… @username to mention"
                   value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
+                  onChange={(e) => {
+                    setNewMessage(e.target.value);
+                    sendCommunityTyping();
+                  }}
                   onFocus={() => {
                     shouldAutoScrollChatRef.current = true;
                     window.requestAnimationFrame(() => scrollChatToBottom("auto"));
@@ -1332,6 +1474,18 @@ export default function CommunityClient() {
           communityName={community.name}
           onCancel={() => setShowJoinModal(false)}
           onConfirm={(pref) => joinCommunity(pref)}
+        />
+      )}
+
+      {showNotifPrefModal && community && (
+        <JoinCommunityModal
+          communityName={community.name}
+          initialPref={myNotificationPref}
+          title="Notification preferences"
+          subtitle={`Choose what you want to see in your notification bell for ${community.name}.`}
+          confirmLabel="Save"
+          onCancel={() => setShowNotifPrefModal(false)}
+          onConfirm={(pref) => saveNotificationPref(pref)}
         />
       )}
 

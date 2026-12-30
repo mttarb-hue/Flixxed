@@ -7,9 +7,17 @@ import { useRouter } from "next/navigation";
 import { posterUrl } from "@/lib/tmdb";
 import FlixxedLogo from "@/components/FlixxedLogo";
 import AvatarCropModal from "@/components/AvatarCropModal";
+import JoinCommunityModal from "@/components/JoinCommunityModal";
+import BrandLoading from "@/components/BrandLoading";
+import {
+  type CommunityNotificationPref,
+  updateCommunityMemberNotificationPref,
+} from "@/lib/communityNotificationPref";
 
 export default function CommunitiesPage() {
   const [communities, setCommunities] = useState<any[]>([]);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -25,6 +33,7 @@ export default function CommunitiesPage() {
   const [showJoin, setShowJoin] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
   const [joinError, setJoinError] = useState("");
+  const [joinPrefModal, setJoinPrefModal] = useState<{ code: string; name: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
   const router = useRouter();
@@ -40,7 +49,13 @@ export default function CommunitiesPage() {
   }, [avatarFile]);
 
   useEffect(() => {
-    loadCommunities();
+    void loadCommunities();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(() => {
+      void loadCommunities();
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -59,11 +74,22 @@ export default function CommunitiesPage() {
   }, [titleQuery, selectedTitle]);
 
   async function loadCommunities() {
-    const { data: { user } } = await supabase.auth.getUser();
-    const { data } = await supabase
+    setListLoading(true);
+    setListError("");
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const { data, error } = await supabase
       .from("communities")
       .select("*")
       .order("created_at", { ascending: false });
+
+    if (error) {
+      setListError(error.message);
+      setCommunities([]);
+      setListLoading(false);
+      return;
+    }
 
     let visible = data || [];
     if (user) {
@@ -78,32 +104,61 @@ export default function CommunitiesPage() {
       visible = visible.filter((c) => c.is_public);
     }
     setCommunities(visible);
+    setListLoading(false);
   }
 
   async function joinByCode(e: React.FormEvent) {
     e.preventDefault();
     setJoinError("");
+    const code = inviteCode.trim();
+    if (code.length !== 6) {
+      setJoinError("Enter a 6-digit invite code");
+      return;
+    }
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setJoinError("Sign in to join a community");
+      return;
+    }
+    const { data: preview } = await supabase
+      .from("communities")
+      .select("name")
+      .eq("invite_code", code)
+      .maybeSingle();
+    setJoinPrefModal({ code, name: preview?.name || "community" });
+  }
+
+  async function completeJoinByCode(notificationPref: CommunityNotificationPref) {
+    if (!joinPrefModal) return;
+    setJoinError("");
     setLoading(true);
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
     if (!user) {
       setJoinError("Sign in to join a community");
       setLoading(false);
       return;
     }
     const { data: communityId, error } = await supabase.rpc("join_community_by_invite", {
-      p_invite_code: inviteCode.trim(),
+      p_invite_code: joinPrefModal.code,
     });
-    setLoading(false);
     if (error || !communityId) {
       setJoinError(
         error?.message?.includes("join_community_by_invite")
           ? "Join by code needs supabase-updates-15.sql run in Supabase."
           : error?.message || "Could not join with that code"
       );
+      setLoading(false);
       return;
     }
+    await updateCommunityMemberNotificationPref(supabase, communityId, user.id, notificationPref);
+    setJoinPrefModal(null);
     setShowJoin(false);
     setInviteCode("");
+    setLoading(false);
     router.push(`/communities/${communityId}`);
   }
 
@@ -440,8 +495,20 @@ export default function CommunitiesPage() {
         />
       )}
 
+      {joinPrefModal && (
+        <JoinCommunityModal
+          communityName={joinPrefModal.name}
+          onCancel={() => setJoinPrefModal(null)}
+          onConfirm={(pref) => completeJoinByCode(pref)}
+        />
+      )}
+
       <div className="space-y-4">
-        {communities.length === 0 ? (
+        {listLoading ? (
+          <BrandLoading label="Loading communities..." />
+        ) : listError ? (
+          <p className="text-center text-red-400 py-12 text-sm">{listError}</p>
+        ) : communities.length === 0 ? (
           <p className="text-center text-[var(--text-muted)] py-12">No communities yet. Create the first one!</p>
         ) : (
           communities.map((c) => (

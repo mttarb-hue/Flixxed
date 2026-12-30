@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   COMMUNITY_NOTIFICATION_OPTIONS,
   type CommunityNotificationPref,
@@ -8,13 +8,29 @@ import {
 
 interface Props {
   communityName: string;
+  initialPref?: CommunityNotificationPref;
+  title?: string;
+  subtitle?: string;
+  confirmLabel?: string;
   onCancel: () => void;
   onConfirm: (notificationPref: CommunityNotificationPref) => void | Promise<void>;
 }
 
-export default function JoinCommunityModal({ communityName, onCancel, onConfirm }: Props) {
-  const [pref, setPref] = useState<CommunityNotificationPref>("all");
+export default function JoinCommunityModal({
+  communityName,
+  initialPref = "all",
+  title,
+  subtitle,
+  confirmLabel,
+  onCancel,
+  onConfirm,
+}: Props) {
+  const [pref, setPref] = useState<CommunityNotificationPref>(initialPref);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setPref(initialPref);
+  }, [initialPref]);
 
   async function join() {
     setBusy(true);
@@ -34,10 +50,11 @@ export default function JoinCommunityModal({ communityName, onCancel, onConfirm 
         aria-labelledby="join-community-title"
       >
         <h2 id="join-community-title" className="text-lg font-semibold mb-1">
-          Join {communityName}
+          {title ?? `Join ${communityName}`}
         </h2>
         <p className="text-sm text-[var(--text-secondary)] mb-4">
-          Choose what you want to see in your notification bell for this community.
+          {subtitle ??
+            "Choose what you want to see in your notification bell for this community."}
         </p>
         <label className="block text-sm text-[var(--text-secondary)] mb-1.5" htmlFor="community-notif-pref">
           Notifications
@@ -62,7 +79,7 @@ export default function JoinCommunityModal({ communityName, onCancel, onConfirm 
             Cancel
           </button>
           <button type="button" onClick={() => void join()} disabled={busy} className="btn-gold text-sm disabled:opacity-60">
-            {busy ? "Joining…" : "Join community"}
+            {busy ? (confirmLabel ? "Saving…" : "Joining…") : confirmLabel ?? "Join community"}
           </button>
         </div>
       </div>

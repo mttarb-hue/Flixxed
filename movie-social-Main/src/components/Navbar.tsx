@@ -305,7 +305,7 @@ export default function Navbar() {
 
           <button
             type="button"
-            className="sm:hidden flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--gold)]"
+            className="lg:hidden flex h-11 w-11 shrink-0 flex-col items-center justify-center gap-1.5 rounded-lg text-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--gold)]"
             aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-navigation"
@@ -319,7 +319,7 @@ export default function Navbar() {
             <span className="block h-0.5 w-6 rounded bg-white" />
           </button>
 
-          <nav className="hidden sm:flex items-center gap-1 sm:gap-2 flex-shrink-0">
+          <nav className="hidden lg:flex items-center gap-1 sm:gap-2 flex-shrink-0">
             {user && (
               <button
                 type="button"
@@ -408,24 +408,24 @@ export default function Navbar() {
                     </svg>
                   </button>
                   {settingsMenuOpen && (
-                    <div className="absolute right-0 mt-1 min-w-[11rem] rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] shadow-lg py-1 z-30">
+                    <div className="nav-settings-menu absolute right-0 mt-1 min-w-[12rem] w-max rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] shadow-lg py-1 z-30">
                       <Link
                         href="/settings"
-                        className="block px-4 py-2.5 text-sm text-white no-link-hover"
+                        className="block px-4 py-2.5 text-sm text-white no-link-hover whitespace-nowrap"
                         onClick={() => setSettingsMenuOpen(false)}
                       >
                         Settings
                       </Link>
                       <Link
                         href="/terms"
-                        className="block px-4 py-2.5 text-sm text-white no-link-hover"
+                        className="block px-4 py-2.5 text-sm text-white no-link-hover whitespace-nowrap"
                         onClick={() => setSettingsMenuOpen(false)}
                       >
                         Terms &amp; Conditions
                       </Link>
                       <Link
                         href="/privacy"
-                        className="block px-4 py-2.5 text-sm text-white no-link-hover"
+                        className="block px-4 py-2.5 text-sm text-white no-link-hover whitespace-nowrap"
                         onClick={() => setSettingsMenuOpen(false)}
                       >
                         Privacy Policy
@@ -444,7 +444,7 @@ export default function Navbar() {
             id="mobile-navigation"
             ref={mobileMenuRef}
             aria-label="Mobile navigation"
-            className="sm:hidden flex flex-col border-t border-[var(--border)] py-2"
+            className="lg:hidden flex flex-col border-t border-[var(--border)] py-2"
           >
             <Link href="/" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/")}>
               Home
@@ -454,27 +454,36 @@ export default function Navbar() {
                 Profile
               </Link>
             )}
-            <button
-              type="button"
-              className="w-full px-3 py-2.5 text-left text-sm text-white"
-              aria-expanded={settingsMenuOpen}
-              onClick={() => setSettingsMenuOpen((open) => !open)}
+            <Link
+              href="/settings"
+              className="px-3 py-2.5 text-sm text-white"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setSettingsMenuOpen(false);
+              }}
             >
               Settings
-            </button>
-            {settingsMenuOpen && (
-              <div className="flex flex-col border-l border-[var(--border)] ml-4 mb-1">
-                <Link href="/settings" className="px-3 py-2 text-sm text-[var(--text-secondary)]" onClick={() => { setMobileMenuOpen(false); setSettingsMenuOpen(false); }}>
-                  Settings
-                </Link>
-                <Link href="/terms" className="px-3 py-2 text-sm text-[var(--text-secondary)]" onClick={() => { setMobileMenuOpen(false); setSettingsMenuOpen(false); }}>
-                  Terms &amp; Conditions
-                </Link>
-                <Link href="/privacy" className="px-3 py-2 text-sm text-[var(--text-secondary)]" onClick={() => { setMobileMenuOpen(false); setSettingsMenuOpen(false); }}>
-                  Privacy Policy
-                </Link>
-              </div>
-            )}
+            </Link>
+            <Link
+              href="/terms"
+              className="px-3 py-2.5 text-sm text-white"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setSettingsMenuOpen(false);
+              }}
+            >
+              Terms &amp; Conditions
+            </Link>
+            <Link
+              href="/privacy"
+              className="px-3 py-2.5 text-sm text-white"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                setSettingsMenuOpen(false);
+              }}
+            >
+              Privacy Policy
+            </Link>
             <Link href="/search" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/search")}>
               Discover
             </Link>
@@ -492,6 +501,16 @@ export default function Navbar() {
                 <Link href="/my-reviews" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/my-reviews")}>
                   My reviews
                 </Link>
+                <button
+                  type="button"
+                  className="px-3 py-2.5 text-left text-sm text-red-400 hover-sign-out"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setConfirmSignOut(true);
+                  }}
+                >
+                  Sign out
+                </button>
               </>
             ) : (
               <Link href="/auth" className="px-3 py-2.5 text-sm text-white" onClick={mobileNavClick("/auth")}>
