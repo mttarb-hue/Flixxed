@@ -1,8 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+export const LIKES_COLLECTION_SLUG = "likes";
+
 export const DEFAULT_COLLECTIONS = [
   { name: "Currently watching", slug: "currently_watching", is_default: true, can_delete: false },
   { name: "To be watched", slug: "to_be_watched", is_default: true, can_delete: true },
+  { name: "Likes", slug: LIKES_COLLECTION_SLUG, is_default: true, can_delete: false },
 ] as const;
 
 export async function ensureDefaultCollections(supabase: SupabaseClient, userId: string) {
@@ -21,6 +24,16 @@ export async function ensureDefaultCollections(supabase: SupabaseClient, userId:
       user_id: userId,
       name: "Currently watching",
       slug: "currently_watching",
+      is_default: true,
+      can_delete: false,
+    });
+  }
+
+  if (!slugs.has(LIKES_COLLECTION_SLUG)) {
+    toInsert.push({
+      user_id: userId,
+      name: "Likes",
+      slug: LIKES_COLLECTION_SLUG,
       is_default: true,
       can_delete: false,
     });

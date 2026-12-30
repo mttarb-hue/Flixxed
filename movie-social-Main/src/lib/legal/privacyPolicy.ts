@@ -103,6 +103,8 @@ Because our website is available internationally, information may be stored or p
 Where required, we will take appropriate measures to ensure that international transfers of personal information comply with applicable data protection laws.
 The latest version will always be published on this page.
 13. Contact Information
-Website: Flixxed.comWebsite owner: Melanie BrattContact email: Flixxedhelp@outlook.com
+Website: Flixxed.com
+Website owner: Melanie Bratt
+Contact email: Flixxedhelp@outlook.com
 `;
 

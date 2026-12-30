@@ -410,6 +410,13 @@ export default function Navbar() {
                   {settingsMenuOpen && (
                     <div className="absolute right-0 mt-1 min-w-[11rem] rounded-lg border border-[var(--border)] bg-[var(--bg-elevated)] shadow-lg py-1 z-30">
                       <Link
+                        href="/settings"
+                        className="block px-4 py-2.5 text-sm text-white no-link-hover"
+                        onClick={() => setSettingsMenuOpen(false)}
+                      >
+                        Settings
+                      </Link>
+                      <Link
                         href="/terms"
                         className="block px-4 py-2.5 text-sm text-white no-link-hover"
                         onClick={() => setSettingsMenuOpen(false)}
@@ -457,6 +464,9 @@ export default function Navbar() {
             </button>
             {settingsMenuOpen && (
               <div className="flex flex-col border-l border-[var(--border)] ml-4 mb-1">
+                <Link href="/settings" className="px-3 py-2 text-sm text-[var(--text-secondary)]" onClick={() => { setMobileMenuOpen(false); setSettingsMenuOpen(false); }}>
+                  Settings
+                </Link>
                 <Link href="/terms" className="px-3 py-2 text-sm text-[var(--text-secondary)]" onClick={() => { setMobileMenuOpen(false); setSettingsMenuOpen(false); }}>
                   Terms &amp; Conditions
                 </Link>

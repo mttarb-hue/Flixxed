@@ -52,7 +52,7 @@ export default function Home() {
 
       if (user) {
         const region = await loadProfileGreeting(user.id);
-        if (signedUp || !region) {
+        if (signedUp) {
           setShowRegionModal(true);
         }
         const { data } = await supabase

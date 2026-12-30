@@ -66,7 +66,7 @@ export default function SuggestedFriends({ userId }: { userId: string }) {
         Suggested friends
       </h2>
       <p className="text-sm text-[var(--text-secondary)] mb-5">
-        Based on overlapping favourites and recent watches.
+        Based on titles you share in favourites, likes, recent watches, and collections (each title counts once).
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((person) => (

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { posterUrl } from "@/lib/tmdb";
-import { ensureDefaultCollections, slugifyCollectionName } from "@/lib/collections";
+import { ensureDefaultCollections, LIKES_COLLECTION_SLUG, slugifyCollectionName } from "@/lib/collections";
 import StarRating from "@/components/StarRating";
 import EditCollectionModal from "@/components/EditCollectionModal";
 import EditRecentWatchesModal from "@/components/EditRecentWatchesModal";
@@ -236,6 +236,9 @@ export default function WatchlistsClient() {
     return null;
   }
 
+  const likesCollection = collections.find((c) => c.slug === LIKES_COLLECTION_SLUG);
+  const customCollections = collections.filter((c) => c.slug !== LIKES_COLLECTION_SLUG);
+
   if (loading) {
     return <div className="max-w-5xl mx-auto px-4 py-20 text-center text-[var(--text-muted)]">Loading watchlists...</div>;
   }
@@ -244,7 +247,7 @@ export default function WatchlistsClient() {
     <div className="max-w-5xl mx-auto px-4 py-10">
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-2">My Watchlists</h1>
-        <p className="text-sm text-[var(--text-secondary)]">Your favourites, collections, and recent watches.</p>
+        <p className="text-sm text-[var(--text-secondary)]">Your favourites, likes, collections, and recent watches.</p>
       </div>
 
       <section className="mb-10">
@@ -300,7 +303,15 @@ export default function WatchlistsClient() {
         }
       />
 
-      {collections.map((collection) => (
+      {likesCollection && (
+        <CollectionPosterSection
+          title="Likes"
+          items={collectionItems[likesCollection.id] || []}
+          emptyMessage="Nothing liked yet. Use the heart on a title page."
+        />
+      )}
+
+      {customCollections.map((collection) => (
         <CollectionPosterSection
           key={collection.id}
           title={
@@ -319,13 +330,15 @@ export default function WatchlistsClient() {
           items={collectionItems[collection.id] || []}
           emptyMessage="Nothing saved here yet."
           headerAction={
-            <button
-              type="button"
-              onClick={() => setEditingCollection(collection)}
-              className="text-xs text-gold hover:underline"
-            >
-              Edit collection
-            </button>
+            collection.can_delete ? (
+              <button
+                type="button"
+                onClick={() => setEditingCollection(collection)}
+                className="text-xs text-gold hover:underline"
+              >
+                Edit collection
+              </button>
+            ) : null
           }
         />
       ))}

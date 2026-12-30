@@ -9,7 +9,7 @@ import Avatar from "@/components/Avatar";
 import { usePresence } from "@/components/PresenceProvider";
 import { presenceProfileCaption, presenceTextClass } from "@/lib/presence";
 import { emitProfileUpdated, displayName, profileHref } from "@/lib/profile";
-import { ensureDefaultCollections, slugifyCollectionName } from "@/lib/collections";
+import { ensureDefaultCollections, LIKES_COLLECTION_SLUG, slugifyCollectionName } from "@/lib/collections";
 import StarRating from "@/components/StarRating";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import EditCollectionModal from "@/components/EditCollectionModal";
@@ -698,11 +698,23 @@ export default function ProfileClient() {
     );
   }
 
+  const likesCollection = collections.find((c) => c.slug === LIKES_COLLECTION_SLUG);
+  const customCollections = collections.filter((c) => c.slug !== LIKES_COLLECTION_SLUG);
+
   const loggedGroups = [
     ...(isOwnProfile || !profile.favourite_watches_private
       ? [{ id: "favourites", name: "Favourite Watches", items: favouriteWatches }]
       : []),
-    ...collections.map((collection) => ({
+    ...(likesCollection
+      ? [
+          {
+            id: likesCollection.id,
+            name: "Likes",
+            items: collectionItems[likesCollection.id] || [],
+          },
+        ]
+      : []),
+    ...customCollections.map((collection) => ({
       id: collection.id,
       name: collection.name,
       items: collectionItems[collection.id] || [],
@@ -1016,7 +1028,15 @@ export default function ProfileClient() {
             />
           )}
 
-          {collections.map((collection) => (
+          {likesCollection && (
+            <CollectionPosterSection
+              title="Likes"
+              items={collectionItems[likesCollection.id] || []}
+              emptyMessage="Nothing liked yet."
+            />
+          )}
+
+          {customCollections.map((collection) => (
             <CollectionPosterSection
               key={collection.id}
               title={
@@ -1035,7 +1055,7 @@ export default function ProfileClient() {
               items={collectionItems[collection.id] || []}
               emptyMessage="Nothing saved here yet."
               headerAction={
-                isOwnProfile ? (
+                isOwnProfile && collection.can_delete ? (
                   <button
                     type="button"
                     onClick={() => setEditingCollection(collection)}

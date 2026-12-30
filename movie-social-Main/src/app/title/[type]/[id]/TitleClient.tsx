@@ -9,7 +9,7 @@ import ConfirmDialog from "@/components/ConfirmDialog";
 import ReviewHelpfulness from "@/components/ReviewHelpfulness";
 import ReportModal from "@/components/ReportModal";
 import { displayName, reportUsername } from "@/lib/profile";
-import { ensureDefaultCollections, slugifyCollectionName } from "@/lib/collections";
+import { ensureDefaultCollections, LIKES_COLLECTION_SLUG, slugifyCollectionName } from "@/lib/collections";
 import { sortReviewsByRank, type HelpfulnessVote } from "@/lib/reviewEngagement";
 import ContentRatingBadge from "@/components/ContentRatingBadge";
 import { notifyUsers } from "@/lib/notifications";
@@ -36,7 +36,7 @@ interface Props {
 interface Collection {
   id: string;
   name: string;
-  slug: string;
+  slug?: string;
   can_delete: boolean;
 }
 
@@ -83,6 +83,7 @@ export default function TitleClient({
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [savedCollectionIds, setSavedCollectionIds] = useState<string[]>([]);
+  const [likesCollectionId, setLikesCollectionId] = useState<string | null>(null);
   const [newCollectionName, setNewCollectionName] = useState("");
   const [collectionError, setCollectionError] = useState("");
   const [onRecentlyWatched, setOnRecentlyWatched] = useState(false);
@@ -226,7 +227,9 @@ export default function TitleClient({
         .select("id, name, slug, can_delete")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true });
-      setCollections(cols || []);
+      const likesCol = (cols || []).find((c: Collection) => c.slug === LIKES_COLLECTION_SLUG);
+      setLikesCollectionId(likesCol?.id ?? null);
+      setCollections((cols || []).filter((c: Collection) => c.slug !== LIKES_COLLECTION_SLUG));
 
       if (cols && cols.length > 0) {
         const { data: items } = await supabase
@@ -531,6 +534,18 @@ export default function TitleClient({
     else setIsFavourite(true);
   }
 
+  async function toggleLikesCollection() {
+    if (!user) {
+      setCollectionError("Sign in to like titles");
+      return;
+    }
+    if (!likesCollectionId) {
+      setCollectionError("Likes collection is not ready yet. Refresh the page.");
+      return;
+    }
+    await toggleSaveToCollection(likesCollectionId);
+  }
+
   async function toggleSaveToCollection(collectionId: string) {
     if (!user) return;
     setCollectionError("");
@@ -820,7 +835,10 @@ export default function TitleClient({
     likeCounts
   );
 
-  const isSaved = savedCollectionIds.length > 0;
+  const isLiked = !!(likesCollectionId && savedCollectionIds.includes(likesCollectionId));
+  const isSaved =
+    onRecentlyWatched ||
+    savedCollectionIds.some((cid) => cid !== likesCollectionId);
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-10">
@@ -833,19 +851,33 @@ export default function TitleClient({
               <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">No poster</div>
             )}
           </div>
-          <div className="flex items-center gap-3 mt-3">
+          <div className="flex items-center gap-2 mt-3">
             <button
               type="button"
-              onClick={toggleFavourite}
-              title={isFavourite ? "Remove favourite" : "Favourite"}
+              onClick={() => void toggleLikesCollection()}
+              title={isLiked ? "Remove from Likes" : "Add to Likes"}
               className={`title-action-favourite w-11 h-11 rounded-full border flex items-center justify-center ${
-                isFavourite
+                isLiked
                   ? "bg-red-600 border-red-500 text-white"
                   : "border-[var(--border)] text-[var(--text-muted)] hover:border-red-400 hover:text-red-400"
               }`}
             >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill={isFavourite ? "currentColor" : "none"} stroke="currentColor">
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill={isLiked ? "currentColor" : "none"} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => void toggleFavourite()}
+              title={isFavourite ? "Remove from favourite watches" : "Favourite watch (star)"}
+              className={`title-action-star w-11 h-11 rounded-full border flex items-center justify-center ${
+                isFavourite
+                  ? "bg-yellow-400 border-yellow-300 text-[#0a0c12]"
+                  : "border-yellow-400/80 text-yellow-300 hover:bg-yellow-400/10"
+              }`}
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24" fill={isFavourite ? "currentColor" : "none"} stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z" />
               </svg>
             </button>
             <button
@@ -857,14 +889,14 @@ export default function TitleClient({
                 }
                 setShowSaveModal(true);
               }}
-              title="Save"
-              className={`title-action-save h-11 flex-1 px-4 rounded-full border flex items-center justify-center gap-2 font-medium ${
+              title="Save to collections"
+              className={`title-action-save h-11 flex-1 min-w-0 px-3 rounded-full border flex items-center justify-center gap-2 font-medium text-sm ${
                 isSaved
-                  ? "bg-yellow-400 border-yellow-300 text-[#0a0c12]"
-                  : "border-yellow-400 text-yellow-300 hover:bg-yellow-400/10"
+                  ? "bg-[var(--bg-elevated)] border-[var(--gold)] text-gold"
+                  : "border-[var(--border)] text-[var(--text-secondary)] hover:border-[var(--gold)] hover:text-gold"
               }`}
             >
-              <svg className="w-5 h-5" viewBox="0 0 24 24" fill={isSaved ? "currentColor" : "none"} stroke="currentColor">
+              <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill={isSaved ? "currentColor" : "none"} stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
               </svg>
               Save
@@ -1179,11 +1211,22 @@ export default function TitleClient({
             <div className="space-y-2 mb-4">
               <button
                 type="button"
+                onClick={() => void toggleLikesCollection()}
+                className={`w-full text-left px-4 py-3 rounded-lg border transition-colors ${
+                  isLiked
+                    ? "border-red-400 bg-red-500/15 text-red-200"
+                    : "border-[var(--border)] hover:border-red-400"
+                }`}
+              >
+                {isLiked ? "On · " : ""}Likes
+              </button>
+              <button
+                type="button"
                 onClick={() => void toggleRecentlyWatchedList()}
                 className={`w-full text-left px-4 py-3 rounded-lg border transition-colors ${
                   onRecentlyWatched
-                    ? "border-yellow-400 bg-yellow-400/15 text-yellow-200"
-                    : "border-[var(--border)] hover:border-yellow-400"
+                    ? "border-[var(--gold)] bg-[var(--gold-glow)] text-gold"
+                    : "border-[var(--border)] hover:border-[var(--gold)]"
                 }`}
               >
                 {onRecentlyWatched ? "On · " : ""}Recently watched
@@ -1197,8 +1240,8 @@ export default function TitleClient({
                     : "border-[var(--border)] hover:border-yellow-400"
                 }`}
               >
-                {isFavourite ? "Saved · " : ""}Favourite watches{" "}
-                <span className="text-[var(--text-muted)]">(only 3)</span>
+                {isFavourite ? "On · " : ""}Favourite watches{" "}
+                <span className="text-[var(--text-muted)]">(star · max 3)</span>
               </button>
               {collections.map((collection) => {
                 const saved = savedCollectionIds.includes(collection.id);
