@@ -18,6 +18,7 @@ import TypingLabel from "@/components/TypingLabel";
 import JoinCommunityModal from "@/components/JoinCommunityModal";
 import {
   type CommunityNotificationPref,
+  shouldNotifyCommunityMentions,
   updateCommunityMemberNotificationPref,
 } from "@/lib/communityNotificationPref";
 import ChatReactions from "@/components/ChatReactions";
@@ -570,7 +571,10 @@ export default function CommunityClient() {
         username: m.profiles?.username ?? null,
         display_name: m.profiles?.display_name ?? null,
       }));
-      const mentionIds = findMentionedUserIds(messageBody, mentionMembers, currentUser.id);
+      const mentionIds = findMentionedUserIds(messageBody, mentionMembers, currentUser.id).filter((userId) => {
+        const member = members.find((m: any) => m.user_id === userId);
+        return shouldNotifyCommunityMentions(member?.notification_pref);
+      });
 
       if (mentionIds.length > 0) {
         const preview = mentionSnippet(messageBody);

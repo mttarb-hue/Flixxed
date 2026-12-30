@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
+  COMMUNITY_MENTION_HINT,
   COMMUNITY_NOTIFICATION_OPTIONS,
   type CommunityNotificationPref,
 } from "@/lib/communityNotificationPref";
@@ -63,7 +64,7 @@ export default function JoinCommunityModal({
           id="community-notif-pref"
           value={pref}
           onChange={(e) => setPref(e.target.value as CommunityNotificationPref)}
-          className="w-full bg-[var(--bg-elevated)] border border-[var(--border)] rounded-lg py-2.5 px-3 text-sm focus:outline-none focus:border-[var(--gold)] mb-2"
+          className="w-full bg-[var(--bg-elevated)] border border-[var(--border)] rounded-lg py-2.5 px-3 text-sm focus:outline-none focus:border-[var(--gold)] mb-1"
         >
           {COMMUNITY_NOTIFICATION_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -71,6 +72,9 @@ export default function JoinCommunityModal({
             </option>
           ))}
         </select>
+        {pref !== "none" && (
+          <p className="text-[0.7rem] leading-snug text-[var(--text-muted)] mb-2">{COMMUNITY_MENTION_HINT}</p>
+        )}
         <p className="text-xs text-[var(--text-muted)] mb-5 min-h-[2.5rem]">
           {COMMUNITY_NOTIFICATION_OPTIONS.find((o) => o.value === pref)?.description}
         </p>

@@ -33,7 +33,14 @@ export default function CommunitiesPage() {
   const [showJoin, setShowJoin] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
   const [joinError, setJoinError] = useState("");
-  const [joinPrefModal, setJoinPrefModal] = useState<{ code: string; name: string } | null>(null);
+  const [joinPrefModal, setJoinPrefModal] = useState<{
+    code: string;
+    name: string;
+    communityId?: string;
+  } | null>(null);
+  const [myCommunityIds, setMyCommunityIds] = useState<Set<string>>(new Set());
+  const [viewMyCommunitiesOnly, setViewMyCommunitiesOnly] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const supabase = createClient();
   const router = useRouter();
@@ -93,18 +100,64 @@ export default function CommunitiesPage() {
 
     let visible = data || [];
     if (user) {
+      setSignedIn(true);
       const { data: memberships } = await supabase
         .from("community_members")
         .select("community_id")
         .eq("user_id", user.id)
         .eq("status", "active");
       const memberIds = new Set((memberships || []).map((m: any) => m.community_id));
+      setMyCommunityIds(memberIds);
       visible = visible.filter((c) => c.is_public || memberIds.has(c.id));
     } else {
+      setSignedIn(false);
+      setMyCommunityIds(new Set());
+      setViewMyCommunitiesOnly(false);
       visible = visible.filter((c) => c.is_public);
     }
     setCommunities(visible);
     setListLoading(false);
+  }
+
+  async function isActiveCommunityMember(communityId: string, userId: string) {
+    const { data } = await supabase
+      .from("community_members")
+      .select("status")
+      .eq("community_id", communityId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    return data?.status === "active";
+  }
+
+  async function findActiveMembershipByInviteCode(userId: string, code: string) {
+    const { data: memberships } = await supabase
+      .from("community_members")
+      .select("community_id, communities(id, name, invite_code)")
+      .eq("user_id", userId)
+      .eq("status", "active");
+    const row = (memberships || []).find(
+      (m: any) => String(m.communities?.invite_code || "").trim() === code
+    );
+    if (!row?.communities?.id) return null;
+    return { id: row.communities.id as string, name: (row.communities.name as string) || "community" };
+  }
+
+  async function joinInviteWithoutPrefModal(code: string, communityId: string) {
+    setJoinError("");
+    setLoading(true);
+    const { error } = await supabase.rpc("join_community_by_invite", { p_invite_code: code });
+    setLoading(false);
+    if (error) {
+      setJoinError(
+        error.message?.includes("join_community_by_invite")
+          ? "Join by code needs supabase-updates-15.sql run in Supabase."
+          : error.message || "Could not join with that code"
+      );
+      return;
+    }
+    setShowJoin(false);
+    setInviteCode("");
+    router.push(`/communities/${communityId}`);
   }
 
   async function joinByCode(e: React.FormEvent) {
@@ -124,10 +177,26 @@ export default function CommunitiesPage() {
     }
     const { data: preview } = await supabase
       .from("communities")
-      .select("name")
+      .select("id, name")
       .eq("invite_code", code)
       .maybeSingle();
-    setJoinPrefModal({ code, name: preview?.name || "community" });
+
+    if (preview?.id && (await isActiveCommunityMember(preview.id, user.id))) {
+      await joinInviteWithoutPrefModal(code, preview.id);
+      return;
+    }
+
+    const existingByMembership = await findActiveMembershipByInviteCode(user.id, code);
+    if (existingByMembership) {
+      await joinInviteWithoutPrefModal(code, existingByMembership.id);
+      return;
+    }
+
+    setJoinPrefModal({
+      code,
+      name: preview?.name || "community",
+      communityId: preview?.id,
+    });
   }
 
   async function completeJoinByCode(notificationPref: CommunityNotificationPref) {
@@ -140,6 +209,14 @@ export default function CommunitiesPage() {
     if (!user) {
       setJoinError("Sign in to join a community");
       setLoading(false);
+      return;
+    }
+    if (
+      joinPrefModal.communityId &&
+      (await isActiveCommunityMember(joinPrefModal.communityId, user.id))
+    ) {
+      await joinInviteWithoutPrefModal(joinPrefModal.code, joinPrefModal.communityId);
+      setJoinPrefModal(null);
       return;
     }
     const { data: communityId, error } = await supabase.rpc("join_community_by_invite", {
@@ -278,6 +355,10 @@ export default function CommunitiesPage() {
     router.push(`/communities/${newComm.id}`);
   }
 
+  const displayedCommunities = viewMyCommunitiesOnly
+    ? communities.filter((c) => myCommunityIds.has(c.id))
+    : communities;
+
   return (
     <div className="max-w-4xl mx-auto px-3 sm:px-4 py-4 sm:py-10">
       <div className="cinema-card p-0 mb-6 overflow-hidden">
@@ -294,6 +375,15 @@ export default function CommunitiesPage() {
         </div>
         <div className="px-4 sm:px-6 py-4 sm:py-5 border-t border-[var(--border)]">
           <h1 className="text-2xl sm:text-3xl font-bold mb-1">Communities</h1>
+          {signedIn && (
+            <button
+              type="button"
+              onClick={() => setViewMyCommunitiesOnly((on) => !on)}
+              className="text-sm text-gold hover:underline mb-1 text-left"
+            >
+              {viewMyCommunitiesOnly ? "View all communities" : "View my communities"}
+            </button>
+          )}
           <p className="text-sm sm:text-base text-[var(--text-secondary)]">
             Public or private groups for discussion
           </p>
@@ -508,10 +598,14 @@ export default function CommunitiesPage() {
           <BrandLoading label="Loading communities..." />
         ) : listError ? (
           <p className="text-center text-red-400 py-12 text-sm">{listError}</p>
-        ) : communities.length === 0 ? (
-          <p className="text-center text-[var(--text-muted)] py-12">No communities yet. Create the first one!</p>
+        ) : displayedCommunities.length === 0 ? (
+          <p className="text-center text-[var(--text-muted)] py-12">
+            {viewMyCommunitiesOnly
+              ? "You are not in any communities yet. Join with an invite code or browse public groups below."
+              : "No communities yet. Create the first one!"}
+          </p>
         ) : (
-          communities.map((c) => (
+          displayedCommunities.map((c) => (
             <Link
               key={c.id}
               href={`/communities/${c.id}`}

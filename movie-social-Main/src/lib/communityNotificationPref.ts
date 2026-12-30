@@ -2,7 +2,8 @@ export type CommunityNotificationPref =
   | "all"
   | "posts_only"
   | "chats_only"
-  | "chat_replies_only";
+  | "chat_replies_only"
+  | "none";
 
 export const COMMUNITY_NOTIFICATION_OPTIONS: {
   value: CommunityNotificationPref;
@@ -29,7 +30,21 @@ export const COMMUNITY_NOTIFICATION_OPTIONS: {
     label: "Only replies to my chats",
     description: "When someone replies directly to your live chat message",
   },
+  {
+    value: "none",
+    label: "No notifications",
+    description: "Nothing from this community in your notification bell (including @ mentions)",
+  },
 ];
+
+export const COMMUNITY_MENTION_HINT =
+  "Unless you select no notifications, all @s will be directed to your notification box.";
+
+export function shouldNotifyCommunityMentions(
+  pref: CommunityNotificationPref | string | null | undefined
+): boolean {
+  return (pref || "all") !== "none";
+}
 
 export type CommunityNotifyEvent = "post" | "chat" | "chat_reply";
 
@@ -57,6 +72,7 @@ export function shouldNotifyCommunityMember(
   opts?: { isReplyToMember?: boolean }
 ): boolean {
   const level = (pref || "all") as CommunityNotificationPref;
+  if (level === "none") return false;
   if (level === "all") return true;
   if (event === "post") return level === "posts_only";
   if (event === "chat") return level === "chats_only";
