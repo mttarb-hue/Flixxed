@@ -131,12 +131,6 @@ export default function CommunityClient() {
     chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior });
   }, []);
 
-  const keepComposeInputVisible = useCallback(() => {
-    window.requestAnimationFrame(() => {
-      chatInputRef.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
-    });
-  }, []);
-
   const [community, setCommunity] = useState<any>(null);
   const [members, setMembers] = useState<any[]>([]);
   const [posts, setPosts] = useState<any[]>([]);
@@ -1251,7 +1245,6 @@ export default function CommunityClient() {
                   }}
                   onFocus={(e) => {
                     e.currentTarget.readOnly = false;
-                    keepComposeInputVisible();
                   }}
                   onBlur={(e) => {
                     e.currentTarget.readOnly = true;
