@@ -6,7 +6,11 @@ import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import RecaptchaCheckbox from "@/components/RecaptchaCheckbox";
 import { writeBrowserRememberMe } from "@/lib/rememberMe";
-import { isAtLeastAge, maxBirthdayForMinimumAge } from "@/lib/age";
+import {
+  birthdayDisplayToIso,
+  formatBirthdayDigitsInput,
+  isAtLeastAge,
+} from "@/lib/age";
 import { userHasEmailPasswordIdentity } from "@/lib/auth/identity";
 import { validatePassword } from "@/lib/auth/password";
 import FlixxedLogo from "@/components/FlixxedLogo";
@@ -123,6 +127,8 @@ export default function AuthPage() {
     setError(null);
     setMessage(null);
 
+    let signupBirthdayIso: string | null = null;
+
     if (mode === "signup") {
       if (!displayName.trim()) {
         setError("Please enter your name");
@@ -144,7 +150,13 @@ export default function AuthPage() {
         setLoading(false);
         return;
       }
-      if (!isAtLeastAge(birthday, 13)) {
+      signupBirthdayIso = birthdayDisplayToIso(birthday);
+      if (!signupBirthdayIso) {
+        setError("Enter a valid birthday in the format dd/mm/yyyy");
+        setLoading(false);
+        return;
+      }
+      if (!isAtLeastAge(signupBirthdayIso, 13)) {
         setError("You must be at least 13 years old to use Flixxed");
         setLoading(false);
         return;
@@ -180,7 +192,7 @@ export default function AuthPage() {
             data: {
               full_name: displayName.trim(),
               username: normalizedUsername,
-              birthday,
+              birthday: signupBirthdayIso,
             },
           },
         });
@@ -194,7 +206,7 @@ export default function AuthPage() {
               .update({
                 username: normalizedUsername,
                 display_name: displayName.trim(),
-                birthday,
+                birthday: signupBirthdayIso,
               })
               .eq("id", signUpData.user.id);
             if (profileError) {
@@ -369,14 +381,19 @@ export default function AuthPage() {
                 <div>
                   <label className="block text-sm text-[var(--text-secondary)] mb-1.5">Birthday</label>
                   <input
-                    type="date"
+                    type="text"
+                    inputMode="numeric"
                     required
                     value={birthday}
-                    max={maxBirthdayForMinimumAge(13)}
-                    onChange={(e) => setBirthday(e.target.value)}
+                    maxLength={10}
+                    autoComplete="bday"
+                    placeholder="dd/mm/yyyy"
+                    onChange={(e) => setBirthday(formatBirthdayDigitsInput(e.target.value))}
                     className={inputClass(false) + " pl-4"}
                   />
-                  <p className="text-xs text-[var(--text-muted)] mt-1">You must be at least 13 to sign up.</p>
+                  <p className="text-xs text-[var(--text-muted)] mt-1">
+                    Your birthday must be in the format dd/mm/yyyy
+                  </p>
                 </div>
               </>
             )}

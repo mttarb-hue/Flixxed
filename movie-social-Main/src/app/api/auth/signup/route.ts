@@ -1,4 +1,4 @@
-import { isAtLeastAge } from "@/lib/age";
+import { isAtLeastAge, normalizeBirthdayInput } from "@/lib/age";
 import { issueAndSendVerificationCode } from "@/lib/auth/emailVerification";
 import { validatePassword } from "@/lib/auth/password";
 import { verifyRecaptchaToken } from "@/lib/auth/verifyRecaptcha";
@@ -25,10 +25,14 @@ export async function POST(request: Request) {
   const password = String(body.password || "");
   const displayName = String(body.displayName || "").trim();
   const username = String(body.username || "").trim().toLowerCase();
-  const birthday = String(body.birthday || "").trim();
+  const birthdayRaw = String(body.birthday || "").trim();
+  const birthday = normalizeBirthdayInput(birthdayRaw);
 
-  if (!email || !password || !displayName || !username || !birthday) {
+  if (!email || !password || !displayName || !username || !birthdayRaw) {
     return Response.json({ error: "Missing required fields." }, { status: 400 });
+  }
+  if (!birthday) {
+    return Response.json({ error: "Enter a valid birthday in the format dd/mm/yyyy." }, { status: 400 });
   }
   if (username.length < 3 || username.length > 20 || !/^[a-z0-9._]+$/.test(username)) {
     return Response.json({ error: "Invalid username." }, { status: 400 });
