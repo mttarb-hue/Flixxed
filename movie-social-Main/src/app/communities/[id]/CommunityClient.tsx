@@ -1214,12 +1214,38 @@ export default function CommunityClient() {
                   <button onClick={() => setChatFile(null)} className="text-xs text-red-400 hover:underline">Remove</button>
                 </div>
               )}
-              <div className="community-chat-compose relative z-10 grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 py-2 sm:flex sm:gap-2 sm:py-1">
+              <form
+                autoComplete="off"
+                className="community-chat-compose relative z-10 grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 py-2 sm:flex sm:gap-2 sm:py-1"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendChat();
+                }}
+              >
+                <input
+                  type="text"
+                  name="flixxed_chat_decoy"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  readOnly
+                  value=""
+                  aria-hidden
+                  className="sr-only pointer-events-none"
+                />
                 <input
                   ref={chatInputRef}
+                  id="community-live-chat-message"
+                  name="community_live_chat_message"
                   type="text"
                   enterKeyHint="send"
                   autoComplete="off"
+                  autoCorrect="on"
+                  spellCheck
+                  data-1p-ignore
+                  data-lpignore="true"
+                  data-bwignore
+                  data-form-type="other"
+                  aria-autocomplete="none"
                   className="cinema-input flex-1 min-w-0 text-base sm:text-sm"
                   placeholder="Type a message… @username to mention"
                   value={newMessage}
@@ -1230,10 +1256,10 @@ export default function CommunityClient() {
                   onFocus={() => {
                     keepComposeInputVisible();
                   }}
-                  onKeyDown={(e) => e.key === "Enter" && void sendChat()}
                   onPaste={handleChatPaste}
                 />
                 <button
+                  type="button"
                   onClick={() => chatFileRef.current?.click()}
                   className="btn-outline-gold text-sm px-2 shrink-0 touch-manipulation min-h-[2.75rem] sm:min-h-0"
                   aria-label="Add photo"
@@ -1242,13 +1268,13 @@ export default function CommunityClient() {
                   <PhotoIcon />
                 </button>
                 <button
-                  onClick={() => void sendChat()}
+                  type="submit"
                   disabled={sending}
                   className="btn-gold shrink-0 px-2 sm:px-4 touch-manipulation min-h-[2.75rem] sm:min-h-0"
                 >
                   Send
                 </button>
-              </div>
+              </form>
               <input
                 ref={chatFileRef}
                 type="file"
