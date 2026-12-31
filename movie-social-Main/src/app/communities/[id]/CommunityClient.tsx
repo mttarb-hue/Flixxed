@@ -117,7 +117,6 @@ export default function CommunityClient() {
   const chatContainerRef = useRef<HTMLDivElement>(null);
   const chatEndRef = useRef<HTMLDivElement>(null);
   const chatInputRef = useRef<HTMLInputElement>(null);
-  const chatFocusScrollYRef = useRef<number | null>(null);
   const shouldAutoScrollChatRef = useRef(true);
   const previousChatCountRef = useRef(0);
   const forceScrollChatRef = useRef(true);
@@ -128,10 +127,14 @@ export default function CommunityClient() {
 
   const scrollChatToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
     const chatContainer = chatContainerRef.current;
-    if (chatContainer) {
-      chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior });
-    }
-    chatEndRef.current?.scrollIntoView({ block: "end", behavior });
+    if (!chatContainer) return;
+    chatContainer.scrollTo({ top: chatContainer.scrollHeight, behavior });
+  }, []);
+
+  const keepComposeInputVisible = useCallback(() => {
+    window.requestAnimationFrame(() => {
+      chatInputRef.current?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
+    });
   }, []);
 
   const [community, setCommunity] = useState<any>(null);
@@ -164,8 +167,6 @@ export default function CommunityClient() {
   const [editingChatId, setEditingChatId] = useState<string | null>(null);
   const [editChatDraft, setEditChatDraft] = useState("");
   const [postReactions, setPostReactions] = useState<Record<string, ChatReactionSummary>>({});
-  const [mobileKeyboardOpen, setMobileKeyboardOpen] = useState(false);
-  const [mobileVisibleHeight, setMobileVisibleHeight] = useState<number | null>(null);
   const [showJoinModal, setShowJoinModal] = useState(false);
   const [showNotifPrefModal, setShowNotifPrefModal] = useState(false);
   const [myNotificationPref, setMyNotificationPref] = useState<CommunityNotificationPref>("all");
@@ -253,31 +254,6 @@ export default function CommunityClient() {
     setPostPreview(url);
     return () => URL.revokeObjectURL(url);
   }, [postFile]);
-
-  useEffect(() => {
-    if (!window.visualViewport) return;
-    const viewport = window.visualViewport;
-
-    const updateViewport = () => {
-      const layoutHeight = window.innerHeight;
-      const visibleHeight = viewport.height;
-      const keyboardOpen = visibleHeight < layoutHeight - 120;
-      setMobileVisibleHeight(visibleHeight);
-      setMobileKeyboardOpen(keyboardOpen);
-
-      if (keyboardOpen && shouldAutoScrollChatRef.current) {
-        window.requestAnimationFrame(() => scrollChatToBottom("auto"));
-      }
-    };
-
-    updateViewport();
-    viewport.addEventListener("resize", updateViewport);
-    viewport.addEventListener("scroll", updateViewport);
-    return () => {
-      viewport.removeEventListener("resize", updateViewport);
-      viewport.removeEventListener("scroll", updateViewport);
-    };
-  }, [scrollChatToBottom]);
 
   function takeChatImage(file: File | null) {
     if (!file) return;
@@ -530,7 +506,14 @@ export default function CommunityClient() {
 
   async function sendChat() {
     if ((!newMessage.trim() && !chatFile) || !currentUser || !isMember || sending) return;
-    shouldAutoScrollChatRef.current = true;
+    const chatContainer = chatContainerRef.current;
+    if (chatContainer) {
+      const distanceFromBottom =
+        chatContainer.scrollHeight - chatContainer.scrollTop - chatContainer.clientHeight;
+      shouldAutoScrollChatRef.current = distanceFromBottom < 160;
+    } else {
+      shouldAutoScrollChatRef.current = true;
+    }
     setSending(true);
     setActionError("");
     try {
@@ -608,6 +591,9 @@ export default function CommunityClient() {
       setChatFile(null);
       setReplyTo(null);
       await loadPosts();
+      if (shouldAutoScrollChatRef.current) {
+        window.requestAnimationFrame(() => scrollChatToBottom("auto"));
+      }
     } catch (err: any) {
       setActionError(err.message || "Could not send that message.");
     }
@@ -873,7 +859,7 @@ export default function CommunityClient() {
 
     snapToLatest();
     const raf = window.requestAnimationFrame(snapToLatest);
-    const timers = [0, 80, 250, 500, 900].map((ms) => window.setTimeout(snapToLatest, ms));
+    const timers = [0, 120, 320].map((ms) => window.setTimeout(snapToLatest, ms));
 
     const chatContainer = chatContainerRef.current;
     const observer = chatContainer
@@ -1045,7 +1031,7 @@ export default function CommunityClient() {
               shouldAutoScrollChatRef.current =
                 element.scrollHeight - element.scrollTop - element.clientHeight < 100;
             }}
-            className="cinema-card p-2 sm:p-4 mb-2 sm:mb-4 min-h-[180px] sm:min-h-[480px] max-h-[calc(100dvh-19rem)] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overflow-x-hidden overscroll-contain w-full flex flex-col"
+            className="community-chat-scroll cinema-card p-2 sm:p-4 mb-2 sm:mb-4 min-h-[180px] sm:min-h-[480px] max-h-[calc(100dvh-19rem)] sm:max-h-[min(720px,calc(100dvh-14rem))] overflow-y-auto overflow-x-hidden overscroll-y-contain w-full flex flex-col"
           >
             <div className="mt-auto flex flex-col space-y-2 sm:space-y-3 w-full min-h-0">
             {chatPosts.length === 0 ? (
@@ -1095,19 +1081,20 @@ export default function CommunityClient() {
                               )}
                             </div>
                             {parent && (
-                              <p className="text-xs text-[var(--text-muted)] mb-1">
+                              <p className="community-chat-body text-xs text-[var(--text-muted)] mb-1 w-full">
                                 Replying to {parent.profiles?.display_name || parent.profiles?.username || "User"}:{" "}
                                 {parent.body}
                               </p>
                             )}
                             {editingChatId === msg.id ? (
-                              <div className="space-y-2 mt-1 w-full max-w-full">
-                                <input
-                                  className="cinema-input text-sm w-full min-w-0"
+                              <div className="space-y-2 mt-1 w-full max-w-full min-w-0">
+                                <textarea
+                                  className="community-chat-body cinema-input text-sm w-full min-w-0 resize-y min-h-[4.5rem] max-h-48"
                                   value={editChatDraft}
+                                  rows={3}
                                   onChange={(e) => setEditChatDraft(e.target.value)}
                                   onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
+                                    if (e.key === "Enter" && !e.shiftKey) {
                                       e.preventDefault();
                                       void saveChatEdit(msg.id);
                                     }
@@ -1132,7 +1119,7 @@ export default function CommunityClient() {
                             ) : (
                               msg.body &&
                               msg.body !== "Photo" && (
-                                <p className="text-sm break-words whitespace-pre-wrap max-w-full overflow-wrap-anywhere">
+                                <p className="community-chat-body text-sm w-full">
                                   {msg.body}
                                   {msg.edited_at && (
                                     <span className="text-[10px] text-[var(--text-muted)] ml-1">(edited)</span>
@@ -1227,8 +1214,12 @@ export default function CommunityClient() {
                   <button onClick={() => setChatFile(null)} className="text-xs text-red-400 hover:underline">Remove</button>
                 </div>
               )}
-              <div className="sticky bottom-0 z-20 grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 bg-[var(--bg-primary)] py-1 sm:static sm:flex sm:gap-2">
+              <div className="community-chat-compose relative z-10 grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 py-2 sm:flex sm:gap-2 sm:py-1">
                 <input
+                  ref={chatInputRef}
+                  type="text"
+                  enterKeyHint="send"
+                  autoComplete="off"
                   className="cinema-input flex-1 min-w-0 text-base sm:text-sm"
                   placeholder="Type a message… @username to mention"
                   value={newMessage}
@@ -1237,16 +1228,7 @@ export default function CommunityClient() {
                     sendCommunityTyping();
                   }}
                   onFocus={() => {
-                    shouldAutoScrollChatRef.current = true;
-                    window.requestAnimationFrame(() => scrollChatToBottom("auto"));
-                  }}
-                  onBlur={() => {
-                    chatFocusScrollYRef.current = null;
-                    setMobileKeyboardOpen(false);
-                    window.setTimeout(() => {
-                      setMobileKeyboardOpen(false);
-                      window.requestAnimationFrame(() => scrollChatToBottom("auto"));
-                    }, 180);
+                    keepComposeInputVisible();
                   }}
                   onKeyDown={(e) => e.key === "Enter" && void sendChat()}
                   onPaste={handleChatPaste}

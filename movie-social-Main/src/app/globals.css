@@ -106,6 +106,23 @@ label {
   word-break: normal;
 }
 
+.community-chat-body {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: pre-wrap;
+  max-width: 100%;
+}
+
+.community-chat-scroll {
+  -webkit-overflow-scrolling: touch;
+  overflow-anchor: auto;
+}
+
+.community-chat-compose input,
+.community-chat-compose textarea {
+  scroll-margin-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
 .cinema-card,
 .cinema-input,
 .fixed,
