@@ -1214,37 +1214,33 @@ export default function CommunityClient() {
                   <button onClick={() => setChatFile(null)} className="text-xs text-red-400 hover:underline">Remove</button>
                 </div>
               )}
-              <form
-                autoComplete="off"
+              <div
+                role="group"
+                aria-label="Compose message"
                 className="community-chat-compose relative z-10 grid grid-cols-[minmax(0,1fr)_44px_64px] gap-1.5 py-2 sm:flex sm:gap-2 sm:py-1"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void sendChat();
-                }}
               >
+                {/* Absorb Safari/iCloud Keychain login heuristics (not shown, not focusable). */}
                 <input
-                  type="text"
-                  name="flixxed_chat_decoy"
+                  type="password"
                   tabIndex={-1}
-                  autoComplete="off"
+                  autoComplete="new-password"
                   readOnly
                   value=""
                   aria-hidden
-                  className="sr-only pointer-events-none"
+                  className="sr-only pointer-events-none fixed -left-[9999px] w-px h-px opacity-0"
                 />
                 <input
                   ref={chatInputRef}
                   id="community-live-chat-message"
-                  name="community_live_chat_message"
                   type="text"
                   enterKeyHint="send"
                   autoComplete="off"
                   autoCorrect="on"
                   spellCheck
+                  readOnly
                   data-1p-ignore
                   data-lpignore="true"
-                  data-bwignore
-                  data-form-type="other"
+                  aria-label="Community chat message"
                   aria-autocomplete="none"
                   className="cinema-input flex-1 min-w-0 text-base sm:text-sm"
                   placeholder="Type a message… @username to mention"
@@ -1253,8 +1249,18 @@ export default function CommunityClient() {
                     setNewMessage(e.target.value);
                     sendCommunityTyping();
                   }}
-                  onFocus={() => {
+                  onFocus={(e) => {
+                    e.currentTarget.readOnly = false;
                     keepComposeInputVisible();
+                  }}
+                  onBlur={(e) => {
+                    e.currentTarget.readOnly = true;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void sendChat();
+                    }
                   }}
                   onPaste={handleChatPaste}
                 />
@@ -1268,13 +1274,14 @@ export default function CommunityClient() {
                   <PhotoIcon />
                 </button>
                 <button
-                  type="submit"
+                  type="button"
+                  onClick={() => void sendChat()}
                   disabled={sending}
                   className="btn-gold shrink-0 px-2 sm:px-4 touch-manipulation min-h-[2.75rem] sm:min-h-0"
                 >
                   Send
                 </button>
-              </form>
+              </div>
               <input
                 ref={chatFileRef}
                 type="file"

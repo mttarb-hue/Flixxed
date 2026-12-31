@@ -288,13 +288,15 @@ export default function Navbar() {
             <FlixxedLogo variant="nav" linkToHome priority />
           </div>
 
-          <form onSubmit={handleSearch} className="flex-1 min-w-0 max-w-none sm:max-w-md mx-0 sm:mx-2">
+          <form onSubmit={handleSearch} autoComplete="off" className="flex-1 min-w-0 max-w-none sm:max-w-md mx-0 sm:mx-2">
             <div className="relative flex items-center">
               <svg className="absolute left-3.5 w-4 h-4 text-[var(--text-muted)] pointer-events-none z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
                 type="text"
+                name="site_search"
+                autoComplete="off"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search movies, TV, people, communities..."

@@ -123,6 +123,11 @@ label {
   scroll-margin-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
+/* Safari: don’t style the hidden Keychain decoy like a real password field */
+.community-chat-compose input[type="password"][aria-hidden] {
+  -webkit-text-security: none;
+}
+
 .cinema-card,
 .cinema-input,
 .fixed,
