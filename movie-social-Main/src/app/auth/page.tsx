@@ -219,7 +219,9 @@ export default function AuthPage() {
             }
           } else {
             setMode("login");
-            setMessage(`Check your email to confirm ${normalizedEmail}, then log in.`);
+            setMessage(
+              `Check your email to confirm ${normalizedEmail}, then log in. Check your emails, including the junk box.`
+            );
             setError(null);
             setCaptchaReset((value) => value + 1);
           }
